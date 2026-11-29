@@ -485,7 +485,7 @@ def run_one(ds, wm, cat, mass, nbins, hi_cut, min_raw, plots=True, compare=True)
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cat", choices=CATS, default="noEFT")
-    p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=[800],
+    p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=[800, 1500, 3000],
                    help="signal masses whose model is evaluated (default 800)")
     p.add_argument("--bins", type=int, default=NN_BINS,
                    help=f"number of NN bins on [0,1] (default config.NN_BINS = {NN_BINS}, the limit's binning)")

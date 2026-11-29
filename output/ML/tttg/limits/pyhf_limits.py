@@ -101,12 +101,15 @@ def build_model(S, bkgs, rel, Vs=None, bkg_rel_unc=None,
                              "data": {"hi_data": (S * (1 + r) / (1 + rbar)).tolist(),
                                       "lo_data": (S * (1 - r) / (1 - rbar)).tolist()}})
 
-    if use_sig_stat and Vs is not None:      # signal MC stat -> shared "mcstat" gamma
-        sig_err = np.where(S > 0, np.sqrt(np.clip(Vs, 0, None)), 0.0)
-        mods.append({"name": "mcstat", "type": "staterror", "data": sig_err.tolist()})
+    # if use_sig_stat and Vs is not None:      # signal MC stat -> shared "mcstat" gamma
+    #     sig_err = np.where(S > 0, np.sqrt(np.clip(Vs, 0, None)), 0.0)
+    #     mods.append({"name": "mcstat", "type": "staterror", "data": sig_err.tolist()})
 
     samples = [{"name": "signal", "data": S.tolist(), "modifiers": mods}]
     B_total = np.zeros_like(S, dtype=float)
+    V_B = sum(np.clip(V, 0, None) for _, V in bkgs.values())
+    V_S = np.clip(Vs, 0, None) if (use_sig_stat and Vs is not None) else 0.0
+    f = np.sqrt(np.divide(V_B + V_S, V_B, out=np.ones_like(V_B, dtype=float), where=V_B > 0))
     for name, (B, V) in bkgs.items():
         B = np.clip(B, 1e-6, None)
         B_total = B_total + B
@@ -118,7 +121,8 @@ def build_model(S, bkgs, rel, Vs=None, bkg_rel_unc=None,
         ]
         if use_bkg_stat:    # --no-bkg-stat switches the background MC-statistical uncertainty off
             # same name as the signal's -> one gamma per bin for ALL samples (Barlow-Beeston-lite)
-            bmods.append({"name": "mcstat", "type": "staterror", "data": np.sqrt(V).tolist()})
+            # bmods.append({"name": "mcstat", "type": "staterror", "data": np.sqrt(V).tolist()})
+            bmods.append({"name": "mcstat", "type": "staterror", "data": (f * np.sqrt(V)).tolist()})
         samples.append({"name": f"bkg_{_safe(name)}", "data": B.tolist(), "modifiers": bmods})
 
     spec = {"channels": [{"name": "SR", "samples": samples}]}

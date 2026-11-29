@@ -19,7 +19,7 @@ TRAIN_PLOT_DIR = PLOT_DIR / "training"         # <cat>/training_curves_<m>.png, 
 NN_HIST_PLOT_DIR = PLOT_DIR / "nn_histograms"  # <cat>/Signal_<m>_normalized.png
 LIMIT_PLOT_DIR = PLOT_DIR / "limits"           # xsec_limit_*.png, g_limit_*.png, compare_*.png
 
-LIMITS_JSON = RESULTS_DIR / "limits_pyhf.json"             # written by limits/pyhf_limits.py
+LIMITS_JSON = RESULTS_DIR / "limits_pyhf_groups.json"             # written by limits/pyhf_limits.py
 LIMITS_COMBINE_JSON = RESULTS_DIR / "limits_combine.json"  # written by limits/combine.py
 G_LIMITS_JSON = RESULTS_DIR / "g_limits.json"              # written by limits/coupling.py
 XSEC_TABLE = INPUTS_DIR / "tttg_CrossSection.txt"          # sigma(g/Lambda) scan from MadGraph
@@ -84,18 +84,25 @@ NN_PLOT_BACKGROUNDS = {
     "VJets": ["WJets", "DYJets"],
 }
 
-# background category -> file stem; the histogram inside is named nn_score_<stem>
-# (these are also the process names in the Combine datacard)
-BKG_FILE_NAMES = {
-    "ttt": "bg_tttj_1lepton",
-    "tt": "bg_tt_1lepton",
-    "tttt": "bg_tttt",
-    "ttV": "bg_ttV_1lepton",
-    "VV+VVV": "bg_VV_VVV_1lepton",
-    "tWZ": "bg_tWZ",
-    "ttH": "bg_tth",
-    "other": "other",
-}
+# background group (key of BACKGROUNDS) -> file stem. The ROOT file is <stem>.root and the nominal
+# histogram inside is named nn_score_<stem>; these are also the process names in the Combine datacard.
+# Naming convention agreed with the colleague who combines the channels (signal.root, bg_*.root,
+# total_background.root with data_obs).
+_BKG_STEMS = [
+    "bg_tt",             # tt_loose_cut + tt_tight_cut + tt_2lep
+    "bg_VV_VVV_HV",      # WZ, WW, ZZ, WWW, HW
+    "bg_tth",            # ttH
+    "bg_ttZ",            # ttZ
+    "bg_ttW",            # ttW
+    "bg_tttt",           # tttt
+    "bg_tWZ",            # tWZ
+    "bg_tXj",            # tZJets + tHJets
+    "bg_tttj",           # tttJets
+    "bg_Vjets",          # WJets + DYJets  (single-lepton only: not in the requested file list)
+]
+# zipped in the order of BACKGROUNDS, so the LaTeX keys do not have to be retyped
+BKG_FILE_NAMES = dict(zip(BACKGROUNDS, _BKG_STEMS))
+assert len(BKG_FILE_NAMES) == len(BACKGROUNDS) == len(_BKG_STEMS), "BACKGROUNDS and _BKG_STEMS differ in length"
 
 # key in hd.syst[signal]  ->  name used in the signal histograms (nn_score_signal__<name>Up/Down)
 SYST_NAMES = {

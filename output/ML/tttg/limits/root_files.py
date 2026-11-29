@@ -3,15 +3,24 @@ Write ROOT files (single-lepton channel) from the NN-output histograms.
 
 For every category and signal mass:
     <ROOT_OUT_DIR>/<cat>/mT<mass>/output_root/
-        bg_<...>.root          one file per background category (nominal only)
-        signal.root            nominal + Up/Down for muR, muF, isr, fsr, pdf
-        data_obs.root          pseudo-data = sum of backgrounds (Combine wants a data_obs histogram)
-        NN_output.root         hadd of signal + all backgrounds + data_obs
-        total_background.root  sum of all backgrounds in one histogram
+        signal.root            nn_score_signal + nn_score_signal__<syst>Up/Down for muR, muF, isr, fsr, pdf
+        bg_tt.root             nn_score_bg_tt            (nominal only)
+        bg_tth.root            nn_score_bg_tth
+        bg_tttj.root           nn_score_bg_tttj
+        bg_tttt.root           nn_score_bg_tttt
+        bg_ttZ.root            nn_score_bg_ttZ
+        bg_tWZ.root            nn_score_bg_tWZ
+        bg_ttW.root            nn_score_bg_ttW
+        bg_tXj.root            nn_score_bg_tXj
+        bg_VV_VVV_HV.root      nn_score_bg_VV_VVV_HV
+        bg_Vjets.root          nn_score_bg_Vjets         (W+jets, DY+jets; single-lepton only)
+        total_background.root  data_obs = sum of all the nominal background histograms above
+        NN_output.root         hadd of everything above (only used by limits/combine.py)
 
-All histograms carry proper bin errors (sqrt of the sum of squared weights). Combine's
-"autoMCStats" reads them; without them ROOT would fall back to sqrt(bin content), which is
-wrong for weighted events.
+The background grouping comes from config.BACKGROUNDS, the file stems from config.BKG_FILE_NAMES.
+Signal and background nominal histograms carry proper bin errors (sqrt of the sum of squared
+weights, i.e. Sumw2 filled with the MC statistical uncertainty). Without them ROOT would fall back
+to sqrt(bin content), which is wrong for weighted events.
 """
 import os
 import shutil
@@ -112,20 +121,15 @@ def write_channel_files(hd, hists, signal_name, out_dir, rebin_bins=False):
     sig_path = os.path.join(out_dir, "signal.root")
     write_file(sig_path, sig_hists)
 
-    # ---- total background (and pseudo-data for Combine)
+    # ---- total background = data_obs (sum of all nominal background histograms)
     total = np.sum([np.asarray(v) for v in hd.backgrounds.values()], axis=0)
     total_err = np.sqrt(merge(hd.bkg_var))
     total = merge(total)
-    data_path = os.path.join(out_dir, "data_obs.root")
-    write_file(data_path, [make_th1("data_obs", total, edges)])
+    total_path = os.path.join(out_dir, "total_background.root")
+    write_file(total_path, [make_th1("data_obs", total, edges, errors=total_err)])
 
-    # ---- NN_output.root = hadd(signal + all backgrounds + data_obs)
-    hadd_files(os.path.join(out_dir, "NN_output.root"), [sig_path] + written + [data_path])
-
-    write_file(
-        os.path.join(out_dir, "total_background.root"),
-        [make_th1("nn_score_total_background", total, edges, errors=total_err)],
-    )
+    # ---- NN_output.root = hadd(signal + all backgrounds + data_obs), the input of the Combine datacard
+    hadd_files(os.path.join(out_dir, "NN_output.root"), [sig_path] + written + [total_path])
 
 
 if __name__ == "__main__":
