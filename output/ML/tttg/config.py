@@ -33,9 +33,9 @@ MASSES = [500, 800, 1000, 1200, 1500, 2000, 2500, 3000]
 CATS = ["noEFT", "sEFT", "s_hatEFT"]
 
 CAT_LABELS = {
-    "noEFT": "No EFT",
+    "noEFT": "No EFT Validity",
     "sEFT": r"$S_T<\Lambda$",
-    "s_hatEFT": r"$\hat{s}<\Lambda$",
+    "s_hatEFT": r"$\sqrt{\hat{s}}<\Lambda$",
 }
 
 LUMINOSITY = 3000   # fb^-1 (phase 2)
@@ -136,7 +136,7 @@ TRAIN_SCHEME = "proc:0.5"
 # Background processes with fewer TRAINING events than this are left out of the training (they are still
 # evaluated and still enter the limit histograms). 0 = keep every process.
 TRAIN_MIN_EVENTS = 100
-TRAIN_SEED = 0              # torch / numpy seed (initial weights, batch order, dropout)
+TRAIN_SEED = 1              # torch / numpy seed (initial weights, batch order, dropout)
 # Seed ensemble: N_SEEDS networks per (cat, mass) are trained with seeds TRAIN_SEED, TRAIN_SEED+1, ... and their
 # sigmoid outputs are averaged (tttg.training.train_eval.test and tttg.histograms.nn_histograms).
 N_SEEDS = 1

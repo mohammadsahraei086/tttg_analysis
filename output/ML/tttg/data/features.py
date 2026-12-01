@@ -42,15 +42,36 @@ class PrepareFeaturesForTraning:
     def __init__(self, output_path=COFFEA_OUTPUT):
         self.output = load(str(output_path))
         self.training_features = [
-            'lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'met_pt', "s_t", "s_hat",
+            'lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'met_pt', "s_t", #"s_hat",
             'met_eta', 'ht_goodJets', 'm_wt', 'W_pt', 'top_mass', 'top_pt', 'top_eta', 't_mass', 't_pt',
             't_eta', 'delta_r_ljet', 'delta_r_wl', 'delta_r_wjet', 'delta_r_topl', 'delta_r_topjet', 'delta_r_tl',
             'delta_r_tjet', 'delta_phi_wjet', 'delta_phi_wbjet', 'delta_phi_topjet', 'delta_phi_tjet', 'njets', 'nbjets'
         ]
+        self.training_features = [
+            'lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'met_pt', "s_t", #"s_hat",
+            'met_eta', 'ht_goodJets', 'm_wt', 'W_pt', 'top_mass', 'top_pt', 'top_eta', 't_mass', 't_pt',
+            't_eta', 'delta_r_ljet', 'delta_r_wl', 'delta_r_wjet', 'delta_r_topl', 'delta_r_topjet', 'delta_r_tl',
+            'delta_r_tjet', 'delta_phi_wjet', 'delta_phi_wbjet', 'delta_phi_topjet', 'delta_phi_tjet', 'njets', 'nbjets'
+        ]
+        # self.training_features = ['lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'bjet_eta', 'met_pt', 'met_eta', 'ht_jets', 'ht_goodJets', 's_t'
+        #                           , 'm_wt', 'W_pt', 'W_eta', 'top_mass', 'top_pt', 'top_eta', 't_mass', 't_pt', 't_eta', 'delta_r_ljet', 'delta_r_lbjet', 'delta_r_wl', 'delta_r_wjet',
+        #                           'delta_r_wbjet', 'delta_r_topl', 'delta_r_topjet', 'delta_r_topbjet', 'delta_r_tl', 'delta_r_tjet', 'delta_r_tbjet', 'delta_r_wtop', 'delta_r_wt',
+        #                           'delta_r_ttop', 'delta_phi_ljet', 'delta_phi_lbjet', 'delta_phi_wl', 'delta_phi_wjet', 'delta_phi_wbjet', 'delta_phi_topl', 'delta_phi_topjet',
+        #                           'delta_phi_topbjet', 'delta_phi_tl', 'delta_phi_tjet', 'delta_phi_tbjet', 'delta_phi_wtop', 'delta_phi_wt', 'delta_phi_ttop', 'njets', 'nbjets']
 
         self.scaler = StandardScaler()
         self.fitted = None 
-        
+
+    def feature_groups(self, signal="Signal_500", cat="noEFT"):
+        """{feature name: [column indices in X]}, in the column order of concatenate_features.
+        A scalar feature has one column; a vector feature (e.g. jets) has several, all listed under its name."""
+        groups, i = {}, 0
+        for var in self.training_features:
+            v = self.output["features"][cat][signal][var].value
+            width = len(v[0]) if isinstance(v[0], np.ndarray) else 1
+            groups[var] = list(range(i, i + width))
+            i += width
+        return groups
 
     @staticmethod
     def _split_halves(arr, fold):
