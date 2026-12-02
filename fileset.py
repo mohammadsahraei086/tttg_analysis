@@ -18,31 +18,26 @@ fileset_test = {
 	# 		"nevents": 1000000
  #        }
  #    },
-    "tt_loose_cut":{
-        "files":{
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_0.root":"Delphes",
-			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_1.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_2.root":"Delphes"
-            },
-        "metadata":{
-            "xsec": 59488.0,
-			"nevents": 4013906
-        }
-    },
+   #  "tt_loose_cut":{
+   #      "files":{
+   #          "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_0.root":"Delphes",
+			# "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_1.root":"Delphes",
+   #          "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_2.root":"Delphes"
+   #          },
+   #      "metadata":{
+   #          "xsec": 59488.0,
+			# "nevents": 1185906
+   #      }
+   #  },
     "tt_tight_cut":{
         "files":{
-            # "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_0_tight_cut.root":"Delphes",
-			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_1_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_2_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_3_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_4_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_5_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_6_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_7_tight_cut.root":"Delphes",
+			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_8_tight_cut.root":"Delphes",
+            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_9_tight_cut.root":"Delphes",
+            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_10_tight_cut.root":"Delphes",
             },
         "metadata":{
             "xsec": 38201.898,
-			"nevents": 4013906
+			"nevents": 4043300
         }
     },
    #  "tt_2lep":{
@@ -273,20 +268,8 @@ fileset = {
 			"nevents": 1000000
         }
     },
-	"tt_loose_cut":{
+    "tt_1lep":{
         "files":{
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_0.root":"Delphes",
-			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_1.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_2.root":"Delphes"
-            },
-        "metadata":{
-            "xsec": 59488.0,
-			"nevents": 4013906
-        }
-    },
-    "tt_tight_cut":{
-        "files":{
-            # "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_0_tight_cut.root":"Delphes",
 			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_1_tight_cut.root":"Delphes",
             "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_2_tight_cut.root":"Delphes",
             "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_3_tight_cut.root":"Delphes",
@@ -294,10 +277,13 @@ fileset = {
             "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_5_tight_cut.root":"Delphes",
             "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_6_tight_cut.root":"Delphes",
             "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_7_tight_cut.root":"Delphes",
+            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_8_tight_cut.root":"Delphes",
+            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_9_tight_cut.root":"Delphes",
+            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_10_tight_cut.root":"Delphes",
             },
         "metadata":{
             "xsec": 38201.898,
-			"nevents": 4013906
+			"nevents": 4043300
         }
     },
     "tt_2lep":{
