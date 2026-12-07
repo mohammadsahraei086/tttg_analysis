@@ -52,7 +52,7 @@ BACKGROUNDS_old = {
 }
 
 BACKGROUNDS = {
-    r"$t\bar{t}$": ["tt_loose_cut", 'tt_tight_cut', "tt_2lep"],
+    r"$t\bar{t}$": ["tt_1lep", "tt_2lep"],
     r"$VV+VVV+VH$": ["WZ", "WW", "ZZ", "WWW", "HW"],
     r"$t\bar{t}H$": ["ttH"],
     r"$t\bar{t}Z$": ["ttZ"],
@@ -136,7 +136,7 @@ TRAIN_SCHEME = "proc:0.5"
 # Background processes with fewer TRAINING events than this are left out of the training (they are still
 # evaluated and still enter the limit histograms). 0 = keep every process.
 TRAIN_MIN_EVENTS = 100
-TRAIN_SEED = 1              # torch / numpy seed (initial weights, batch order, dropout)
+TRAIN_SEED = 0          # torch / numpy seed (initial weights, batch order, dropout)
 # Seed ensemble: N_SEEDS networks per (cat, mass) are trained with seeds TRAIN_SEED, TRAIN_SEED+1, ... and their
 # sigmoid outputs are averaged (tttg.training.train_eval.test and tttg.histograms.nn_histograms).
 N_SEEDS = 1

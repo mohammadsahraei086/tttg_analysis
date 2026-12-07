@@ -47,7 +47,7 @@ class PrepareFeaturesForTraning:
         #     't_eta', 'delta_r_ljet', 'delta_r_wl', 'delta_r_wjet', 'delta_r_topl', 'delta_r_topjet', 'delta_r_tl',
         #     'delta_r_tjet', 'delta_phi_wjet', 'delta_phi_wbjet', 'delta_phi_topjet', 'delta_phi_tjet', 'njets', 'nbjets'
         # ]
-        self.training_features = ['lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'bjet_eta', 'met_pt', 'met_eta', 'ht_jets', 'ht_goodJets', 's_t'
+        self.training_features = ['lepton_pt', 'lepton_eta', 'jet_pt', 'jet_eta', 'bjet_pt', 'bjet_eta', 'met_pt', 'met_eta', 'ht_jets', 's_t' 
                                   , 'm_wt', 'W_pt', 'W_eta', 'top_mass', 'top_pt', 'top_eta', 't_mass', 't_pt', 't_eta', 'delta_r_ljet', 'delta_r_lbjet', 'delta_r_wl', 'delta_r_wjet',
                                   'delta_r_wbjet', 'delta_r_topl', 'delta_r_topjet', 'delta_r_topbjet', 'delta_r_tl', 'delta_r_tjet', 'delta_r_tbjet', 'delta_r_wtop', 'delta_r_wt',
                                   'delta_r_ttop', 'delta_phi_ljet', 'delta_phi_lbjet', 'delta_phi_wl', 'delta_phi_wjet', 'delta_phi_wbjet', 'delta_phi_topl', 'delta_phi_topjet',
