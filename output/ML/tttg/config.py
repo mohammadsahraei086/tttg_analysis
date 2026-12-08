@@ -191,3 +191,66 @@ AUTOMCSTATS = 10              # threshold of "* autoMCStats"
 # extra arguments appended to the combine command. The pyhf limits (mu ~ 10-80) are above
 # Combine's default POI range, so the range is widened. Set to [] for the plain command.
 COMBINE_ARGS = ["--rMax", "200"]
+
+
+# ---- variable (input-feature) plots ------------------------------------------
+# tttg/plotting/variables.py writes plots/variables/<cat>/<variable>[_log][_normalized].pdf/png
+VARIABLE_PLOT_DIR = PLOT_DIR / "variables"
+COM_ENERGY_TEV = 14          # printed in the top-right corner of the variable plots, next to LUMINOSITY
+
+# x-axis label of every variable (LaTeX, journal style). The histogram-axis labels of the coffea file are NOT used.
+# Put the unit in square brackets at the end. Variables that are missing here fall back to the plain variable
+# name and the plotter prints a warning, so just add a line for any new variable.
+# ASSUMPTION to check: "top_*" are drawn as t_1 and "t_*" as t_2 (the "W", "top", "t" objects are not defined
+# anywhere in the project) - rename them (e.g. t_{\mathrm{lep}}, t') in the entries below.
+VARIABLE_LABELS: dict[str, str] = {
+    "lepton_pt": r"$p_{\mathrm{T}}^{\ell}$ [GeV]",
+    "lepton_eta": r"$\eta^{\ell}$",
+    "jet_pt": r"$p_{\mathrm{T}}^{j}$ [GeV]",
+    "jet_eta": r"$\eta^{j}$",
+    "bjet_pt": r"$p_{\mathrm{T}}^{b}$ [GeV]",
+    "bjet_eta": r"$\eta^{b}$",
+    "met_pt": r"$p_{\mathrm{T}}^{\mathrm{miss}}$ [GeV]",
+    "met_eta": r"$\eta^{\mathrm{miss}}$",
+    "ht_jets": r"$H_{\mathrm{T}}$ [GeV]",
+    "s_t": r"$S_{\mathrm{T}}$ [GeV]",
+    "m_wt": r"$m_{\mathrm{T}}^{W}$ [GeV]",
+    "W_pt": r"$p_{\mathrm{T}}^{W}$ [GeV]",
+    "W_eta": r"$\eta^{W}$",
+    "top_mass": r"$m^{t_{1}}$ [GeV]",
+    "top_pt": r"$p_{\mathrm{T}}^{t_{1}}$ [GeV]",
+    "top_eta": r"$\eta^{t_{1}}$",
+    "t_mass": r"$m^{t_{2}}$ [GeV]",
+    "t_pt": r"$p_{\mathrm{T}}^{t_{2}}$ [GeV]",
+    "t_eta": r"$\eta^{t_{2}}$",
+    "delta_r_ljet": r"$\Delta R(\ell, j)$",
+    "delta_r_lbjet": r"$\Delta R(\ell, b)$",
+    "delta_r_wl": r"$\Delta R(W, \ell)$",
+    "delta_r_wjet": r"$\Delta R(W, j)$",
+    "delta_r_wbjet": r"$\Delta R(W, b)$",
+    "delta_r_topl": r"$\Delta R(t_{1}, \ell)$",
+    "delta_r_topjet": r"$\Delta R(t_{1}, j)$",
+    "delta_r_topbjet": r"$\Delta R(t_{1}, b)$",
+    "delta_r_tl": r"$\Delta R(t_{2}, \ell)$",
+    "delta_r_tjet": r"$\Delta R(t_{2}, j)$",
+    "delta_r_tbjet": r"$\Delta R(t_{2}, b)$",
+    "delta_r_wtop": r"$\Delta R(W, t_{1})$",
+    "delta_r_wt": r"$\Delta R(W, t_{2})$",
+    "delta_r_ttop": r"$\Delta R(t_{2}, t_{1})$",
+    "delta_phi_ljet": r"$\Delta\phi(\ell, j)$",
+    "delta_phi_lbjet": r"$\Delta\phi(\ell, b)$",
+    "delta_phi_wl": r"$\Delta\phi(W, \ell)$",
+    "delta_phi_wjet": r"$\Delta\phi(W, j)$",
+    "delta_phi_wbjet": r"$\Delta\phi(W, b)$",
+    "delta_phi_topl": r"$\Delta\phi(t_{1}, \ell)$",
+    "delta_phi_topjet": r"$\Delta\phi(t_{1}, j)$",
+    "delta_phi_topbjet": r"$\Delta\phi(t_{1}, b)$",
+    "delta_phi_tl": r"$\Delta\phi(t_{2}, \ell)$",
+    "delta_phi_tjet": r"$\Delta\phi(t_{2}, j)$",
+    "delta_phi_tbjet": r"$\Delta\phi(t_{2}, b)$",
+    "delta_phi_wtop": r"$\Delta\phi(W, t_{1})$",
+    "delta_phi_wt": r"$\Delta\phi(W, t_{2})$",
+    "delta_phi_ttop": r"$\Delta\phi(t_{2}, t_{1})$",
+    "njets": r"$N_{\mathrm{jets}}$",
+    "nbjets": r"$N_{b\,\mathrm{jets}}$",
+}
