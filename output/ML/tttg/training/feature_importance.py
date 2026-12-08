@@ -38,8 +38,8 @@ masses); the json files always contain all variables.
 
 Writes
     results/feature_importance[_perm_<metric>]/<cat>/Signal_<m>.json
-    plots/feature_importance[_perm_<metric>]/<cat>/feature_importance_<m>[_top<N>].png       bars: one mass
-    plots/feature_importance[_perm_<metric>]/<cat>/feature_importance_vs_mass[_top<N>].png   heat map: all masses
+    plots/feature_importance[_perm_<metric>]/<cat>/feature_importance_<m>[_top<N>].pdf       bars: one mass
+    plots/feature_importance[_perm_<metric>]/<cat>/feature_importance_vs_mass[_top<N>].pdf   heat map: all masses
 
 Examples
     python -m tttg.training.feature_importance --cats sEFT                          # permutation, z_shape, all masses
@@ -55,9 +55,11 @@ import re
 import numpy as np
 import matplotlib.pyplot as plt
 
-from tttg.config import (CAT_LABELS, CATS, MASSES, NN_BINS, PLOT_DIR, RESULTS_DIR, SIG_SYSTS, TRAIN_MIN_EVENTS,
+from tttg.config import (CATS, MASSES, NN_BINS, PLOT_DIR, RESULTS_DIR, SIG_SYSTS, TRAIN_MIN_EVENTS,
                          TRAIN_SCHEME, model_path, model_paths)
-from tttg.plotting.style import CMS_COLORS, style_axes
+from tttg.plotting.style import (CMS_COLORS, IMPORTANCE_COLOR, apply_paper_style, paper_axes, style_axes)
+
+apply_paper_style()
 
 
 # ---------------------------------------------------------------------------
@@ -302,25 +304,26 @@ def plot_one(res, cat, mass, out, top=None):
     if top:
         order = order[-top:]
     y = np.arange(len(order))
-    fig, ax = plt.subplots(figsize=(8, 0.3 * len(order) + 2.2))
+    fig, ax = plt.subplots(figsize=(6.4, 0.3 * len(order) + 2.2))
     ax.barh(y, [feats[n]["importance_mean"] for n in order], 0.7,
-            xerr=[feats[n]["importance_std"] for n in order], color=CMS_COLORS[0],
+            xerr=[feats[n]["importance_std"] for n in order], color=IMPORTANCE_COLOR,
             error_kw={"elinewidth": 1.5, "capsize": 3})
     if res.get("method") == "gradient" and res.get("vector_agg", "none") != "max":
         n_cols = sum(f["n_columns"] for f in feats.values()) if res.get("vector_agg") == "mean" else len(feats)
         ax.axvline(100.0 / n_cols, color="k", ls="--", lw=1.2, label="equal share of every input")
-        ax.legend(loc="center right", fontsize=10)
+        ax.legend(loc="center right", fontsize=10, framealpha=0.0)
     ax.set_yticks(y)
     ax.set_yticklabels([label(n, feats[n]["n_columns"]) for n in order], fontsize=12 if len(order) < 40 else 9)
-    ax.set_xlabel(res["unit"], fontsize=14)
-    ax.set_title(f"{CAT_LABELS.get(cat, cat)}, Signal_{mass}", fontsize=15)
-    ax.text(0.98, 0.03, res.get("weights_label", ""), transform=ax.transAxes, ha="right", va="bottom", fontsize=10,
-            bbox=dict(boxstyle="round", facecolor="white", alpha=0.8))
-    style_axes(ax)
+    # the unit / method (res["unit"], res["weights_label"]) stays in the json: quote it in the caption
+    ax.set_xlabel("Variable Importance", fontsize=14)
+    ax.set_title(rf"$m_T$ = {mass} GeV", fontsize=14)
+    paper_axes(ax)
+    ax.grid(True, axis="x", linestyle="--", alpha=0.5)
+    ax.set_axisbelow(True)
     ax.set_ylim(-0.7, len(order) - 0.3)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=150)
+    fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -361,8 +364,7 @@ def plot_vs_mass(cat, res_dir, out, top=None):
             if np.isfinite(M[i, j]):
                 ax.text(j, i, fmt.format(M[i, j]), ha="center", va="center", fontsize=8 if top else 7,
                         color="w" if M[i, j] < 0.6 * np.nanmax(M) else "k")
-    ax.set_xlabel("signal mass [GeV]", fontsize=14)
-    ax.set_title(f"{CAT_LABELS.get(cat, cat)}: input importance", fontsize=14)
+    ax.set_xlabel(r"$m_T$ [GeV]", fontsize=14)
     fig.colorbar(im, ax=ax, label=meta["unit"])
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -469,12 +471,12 @@ def importance_for(dataset, cat, mass, a, device):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--cats", nargs="+", choices=CATS, default=CATS)
+    p.add_argument("--cats", nargs="+", choices=CATS, default=["sEFT"])
     p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=MASSES)
-    p.add_argument("--method", choices=["permutation", "gradient"], default="permutation",
+    p.add_argument("--method", choices=["permutation", "gradient"], default="gradient",
                    help="gradient (default): sensitivity of the output on real events; permutation: performance loss "
                         "when a variable is shuffled (unreliable here: the inputs are functions of each other)")
-    p.add_argument("--vector-agg", choices=["mean", "max", "none"], default="mean",
+    p.add_argument("--vector-agg", choices=["mean", "max", "none"], default="max",
                    help="gradient method: how the columns of a vector variable (jet_pt, ...) become one number: "
                         "mean per-column share (default, not summed), the largest column, or none = every column "
                         "separately")
@@ -517,11 +519,11 @@ def main():
                 res.update({"cat": cat, "mass": m, "max_events": a.max_events})
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_text(json.dumps(res, indent=1))
-            plot_one(res, cat, m, plot_dir / cat / f"feature_importance_{m}{suffix}.png", top=a.top)
+            plot_one(res, cat, m, plot_dir / cat / f"feature_importance_{m}{suffix}.pdf", top=a.top)
             res = normalise(res)
             best = sorted(res["features"].items(), key=lambda kv: -kv[1]["importance_mean"])[:5]
             print("   top 5:", ", ".join(f"{n} {v['importance_mean']:.3g}" for n, v in best))
-        plot_vs_mass(cat, res_dir, plot_dir / cat / f"feature_importance_vs_mass{suffix}.png", top=a.top)
+        plot_vs_mass(cat, res_dir, plot_dir / cat / f"feature_importance_vs_mass{suffix}.pdf", top=a.top)
 
 
 if __name__ == "__main__":

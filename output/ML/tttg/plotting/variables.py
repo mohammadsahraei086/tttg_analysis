@@ -3,13 +3,19 @@
 Reads output["hists"][cat][variable][sample] of the coffea file. Those histograms are already weighted
 (xsec * luminosity / N_gen), so no weight is applied here.
 
+Common style of the three channels (tttg.plotting.style): serif STIX fonts, backgrounds stacked in the order and
+colours of config.BACKGROUNDS (alpha 0.8), up to three signals (default m_T = 500, 1500, 3000 GeV, yellow / blue / pink)
+overlaid as lines (not stacked on each other, no hatch), legend with two columns top right, "Single-lepton channel"
+top left, NO category label (the category is the directory the plots are saved in), PDF output.
+
 * Backgrounds are grouped and labelled exactly like config.BACKGROUNDS (LaTeX labels, same sample lists).
-* Backgrounds have no systematics: the hatched band is the MC statistical uncertainty (sqrt(sum w^2)).
-* Signals carry the theory systematics (muR, muF, ISR, FSR, PDF). The band around each signal line is
-  MC-stat (+) theory systematics in quadrature.
+* Uncertainty bands are OFF by default (as in the other channels). --bkg-band draws the background MC statistical
+  uncertainty (sqrt(sum w^2)); --signal-band draws MC-stat (+) theory systematics (muR, muF, ISR, FSR, PDF) in
+  quadrature around each signal line.
 * --signal-scale multiplies the signal(s) so that they are visible; the factor is written in the legend.
+  Default 1 (no scaling); the three signals are overlaid.
 * --exclude-syst fsr [isr pdf muR muF]: leave these signal systematics out of the signal band.
-* y axis: plain (weighted) events per bin, no division by the bin width ("Normalized events" with --normalize).
+* y axis: plain (weighted) events per bin, no division by the bin width ("Normalized distribution" with --normalize).
 * x-axis labels come from config.VARIABLE_LABELS only (LaTeX), never from the histogram axis.
 * --normalize, three modes (--norm-mode); the signal band then shows the SHAPE-only systematics:
     stack       total background = 1 (composition kept), every signal = 1                (default)
@@ -18,8 +24,9 @@ Reads output["hists"][cat][variable][sample] of the coffea file. Those histogram
                 and then stacked, signals likewise: exactly the normalisation of the original script
 
 Command line examples (from the project root):
-    python -m tttg.plotting.variables                                   # all variables, all cats, Signal_500
-    python -m tttg.plotting.variables --cats noEFT --masses 500 1500 --signal-scale 100
+    python -m tttg.plotting.variables                                   # default variables, all cats, m_T = 500 1500 3000
+    python -m tttg.plotting.variables --cats sEFT --masses 500 1500 --signal-scale 100
+    python -m tttg.plotting.variables --signal-band --bkg-band          # with the uncertainty bands
     python -m tttg.plotting.variables --variables lepton_pt met_pt --logy --ratio --signal-scale 1000 100
     python -m tttg.plotting.variables --normalize                       # normalised stack + normalised signal
     python -m tttg.plotting.variables --normalize --norm-mode process   # shape comparison, one line per process
@@ -38,23 +45,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Patch
 
-from tttg.config import (BACKGROUNDS, CAT_LABELS, CATS, COFFEA_OUTPUT, COM_ENERGY_TEV, LUMINOSITY, MASSES,
-                         VARIABLE_LABELS, VARIABLE_PLOT_DIR)
+from tttg.config import (BACKGROUNDS, CATS, COFFEA_OUTPUT, MASSES, VARIABLE_LABELS, VARIABLE_PLOT_DIR)
 from tttg.histograms.variables import (SIGNAL_SOURCES, VariableData, list_variables, load_variable,
                                        signal_systematics)
-from tttg.plotting.style import CMS_COLORS
+from tttg.plotting.style import (BG_ALPHA, ENERGY_TEXT, apply_paper_style, bkg_color, channel_label, save_figure,
+                                 signal_color)
 
-CHANNEL_LABEL = "1 lepton"                     # written in the legend title together with the category
-SIGNAL_LINESTYLES = ["-", "--", "-.", ":"]     # signals are black; several signals differ by line style
+DEFAULT_MASSES = [500, 1500, 3000]
 
-RC = {
-    "font.size": 14, "axes.linewidth": 1.4, "axes.labelsize": 17, "legend.fontsize": 10.5,
-    "xtick.direction": "in", "ytick.direction": "in", "xtick.top": True, "ytick.right": True,
-    "xtick.major.size": 7, "ytick.major.size": 7, "xtick.minor.size": 3.5, "ytick.minor.size": 3.5,
-    "xtick.major.width": 1.3, "ytick.major.width": 1.3, "xtick.minor.width": 1.0, "ytick.minor.width": 1.0,
-    "xtick.labelsize": 14, "ytick.labelsize": 14, "hatch.linewidth": 0.9,
-    "pdf.fonttype": 42, "ps.fonttype": 42, "savefig.bbox": "tight", "savefig.dpi": 300,
-}
+RC = {"axes.labelsize": 14, "legend.fontsize": 12, "xtick.labelsize": 14, "ytick.labelsize": 14,
+      "hatch.linewidth": 0.9, "savefig.bbox": "tight", "savefig.dpi": 300}   # on top of the shared paper style
 
 
 # =====================================================================================================
@@ -75,7 +75,7 @@ def variable_label(var: str) -> str:
 
 def signal_label(name: str, scale: float) -> str:
     m = re.fullmatch(r"Signal_(\d+)", name)
-    base = rf"Signal $m={m.group(1)}$ GeV" if m else name.replace("_", " ")
+    base = rf"Signal ($m_T$ = {m.group(1)} GeV)" if m else name.replace("_", " ")
     if scale == 1:
         return base
     if scale >= 1e4:
@@ -96,7 +96,6 @@ class SignalLine:
     err: np.ndarray                 # stat (+) syst, same scaling as values
     scale: float = 1.0              # the S/B panel divides it out again
     color: str = "black"
-    ls: str = "-"
 
 
 @dataclass
@@ -112,13 +111,6 @@ class PlotSpec:
     bkg_err: np.ndarray | None = None           # MC stat of the total background (None: not available)
     signals: list[SignalLine] = field(default_factory=list)
     scaled: bool = False
-
-
-def _bkg_colors(groups: list[str]) -> dict[str, str]:
-    """Colour per group, fixed by the position in config.BACKGROUNDS (same colour in every plot)."""
-    keys = list(BACKGROUNDS)
-    return {g: CMS_COLORS[keys.index(g) % len(CMS_COLORS)] if g in keys else CMS_COLORS[i % len(CMS_COLORS)]
-            for i, g in enumerate(groups)}
 
 
 def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "stack",
@@ -153,9 +145,9 @@ def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "st
     groups = list(data.backgrounds)
     if sort_by_yield:
         groups.sort(key=lambda g: data.backgrounds[g].values.sum())
-    colors = _bkg_colors(groups)
+    colors = {g: bkg_color(g, i) for i, g in enumerate(groups)}
     spec = PlotSpec(edges=data.edges, xlabel=variable_label(data.var),
-                    ylabel="Normalized events" if normalize else "Events",
+                    ylabel="Normalized distribution" if normalize else "Events",
                     stacked=not (normalize and norm_mode == "process"), normalized=normalize,
                     scaled=any(s != 1 for s in scales))
 
@@ -193,7 +185,7 @@ def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "st
         err = np.sqrt(stat2 * f * f + syst ** 2)
         spec.signals.append(SignalLine(
             label=signal_label(name, scale), values=vals * scale, err=err * scale,
-            scale=scale, ls=SIGNAL_LINESTYLES[i % len(SIGNAL_LINESTYLES)]))
+            scale=scale, color=signal_color(re.sub(r"\D", "", name), i)))
     kind = "shape" if normalize else "theory"
     spec.band_label = rf"Signal stat. $\oplus$ {kind} unc." if has_syst else "Signal stat. unc."
     return spec
@@ -235,25 +227,32 @@ def _set_ylim(ax, spec: PlotSpec, logy: bool, ymin: float | None, rows: int) -> 
     return floor
 
 
-def draw(spec: PlotSpec, cat: str, logy: bool = False, ratio: bool = False, ymin: float | None = None,
-         exp_label: str = "") -> plt.Figure:
+def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | None = None,
+         sig_band: bool = False, bkg_band: bool = False) -> plt.Figure:
+    """No category argument: the plots carry no category label."""
     edges = spec.edges
+    if not bkg_band:
+        spec.bkg_err = None
+    if not sig_band:
+        for s_ in spec.signals:
+            s_.err = np.zeros_like(s_.values)
     if ratio and not spec.stacked:
         ratio = False
     if ratio and spec.normalized:
         ratio = False                                # S/B of unit-area histograms has no meaning
+    apply_paper_style()
     with plt.rc_context(RC):
         if ratio:
-            fig, (ax, rax) = plt.subplots(2, 1, figsize=(7.4, 7.4), sharex=True,
+            fig, (ax, rax) = plt.subplots(2, 1, figsize=(6.4, 6.8), sharex=True,
                                           gridspec_kw={"height_ratios": [3.2, 1], "hspace": 0.06})
         else:
-            fig, ax = plt.subplots(figsize=(7.4, 5.9))
+            fig, ax = plt.subplots(figsize=(6.4, 5.0))
             rax = None
 
         n_entries = (len(spec.backgrounds) + (spec.bkg_err is not None) + len(spec.signals)
-                     + bool(spec.signals))
-        ncol = 3 if n_entries > 8 else 2
-        floor = _set_ylim(ax, spec, logy, ymin, _legend_rows(n_entries, ncol) + 1)   # +1: legend title
+                     + (sig_band and bool(spec.signals)))
+        ncol = 2
+        floor = _set_ylim(ax, spec, logy, ymin, _legend_rows(n_entries, ncol) + 1)   # +1: channel label
         lowclip = floor if logy else 0.0
 
         handles, labels = [], []
@@ -261,8 +260,8 @@ def draw(spec: PlotSpec, cat: str, logy: bool = False, ratio: bool = False, ymin
         if spec.stacked:
             cum = np.zeros(len(edges) - 1)
             for name, v, c in spec.backgrounds:
-                h = ax.stairs(cum + v, edges, baseline=cum, fill=True, facecolor=c, edgecolor="black",
-                              linewidth=0.5, label=name)
+                h = ax.stairs(cum + v, edges, baseline=cum, fill=True, facecolor=c, alpha=BG_ALPHA,
+                              linewidth=0, label=name)
                 handles.append(h)
                 labels.append(name)
                 cum = cum + v
@@ -281,32 +280,26 @@ def draw(spec: PlotSpec, cat: str, logy: bool = False, ratio: bool = False, ymin
 
         # ---- signals (line + uncertainty band)
         for s in spec.signals:
-            ax.stairs(s.values + s.err, edges, baseline=np.clip(s.values - s.err, lowclip, None), fill=True,
-                      color=s.color, alpha=0.22, linewidth=0)
-            line = ax.stairs(s.values, edges, color=s.color, linestyle=s.ls, linewidth=2.2)
+            if sig_band:
+                ax.stairs(s.values + s.err, edges, baseline=np.clip(s.values - s.err, lowclip, None), fill=True,
+                          color=s.color, alpha=0.22, linewidth=0)
+            line = ax.stairs(s.values, edges, color=s.color, linewidth=2.2)
             handles.append(line)
             labels.append(s.label)
-        if spec.signals:
+        if spec.signals and sig_band:
             handles.append(Patch(facecolor="black", alpha=0.22, linewidth=0))
             labels.append(spec.band_label)
 
         # ---- axes, legend
         ax.set_xlim(edges[0], edges[-1])
         ax.minorticks_on()
-        ax.set_ylabel(spec.ylabel)
-        title = f"{CHANNEL_LABEL}, {CAT_LABELS.get(cat, cat)}"
-        ax.legend(handles, labels, loc="upper right", ncol=ncol, frameon=False, title=title,
-                  title_fontsize=12, columnspacing=0.9, handlelength=1.3, handletextpad=0.5,
-                  labelspacing=0.25, borderaxespad=0.3)
-
-        # ---- header: experiment label (left), luminosity / energy (right)
-        ax.text(1.0, 1.012, rf"{LUMINOSITY / 1000:g} ab$^{{-1}}$ ($\sqrt{{s}} = {COM_ENERGY_TEV:g}$ TeV)",
-                transform=ax.transAxes, ha="right", va="bottom", fontsize=14)
-        if exp_label:
-            cms = ax.text(0.0, 1.012, "CMS", transform=ax.transAxes, ha="left", va="bottom",
-                          fontsize=18, fontweight="bold")
-            ax.annotate(exp_label, xy=(1, 0), xycoords=cms, xytext=(6, 0), textcoords="offset points",
-                        ha="left", va="bottom", fontsize=14, style="italic")
+        ax.set_ylabel(spec.ylabel, fontsize=14)
+        channel_label(ax)
+        leg = ax.legend(handles, labels, loc="upper right", bbox_to_anchor=(0.995, 0.9), ncol=ncol, frameon=False,
+                        columnspacing=0.9, handlelength=1.3, handletextpad=0.5, labelspacing=0.25)
+        leg.set_alignment("left")
+        if not spec.normalized:                       # luminosity / energy: only when the yields are absolute
+            ax.text(1.0, 1.012, ENERGY_TEXT, transform=ax.transAxes, ha="right", va="bottom", fontsize=12)
 
         # ---- optional S/B panel
         if rax is not None:
@@ -327,15 +320,16 @@ def draw(spec: PlotSpec, cat: str, logy: bool = False, ratio: bool = False, ymin
             if pos.size:
                 rax.set_ylim(lo, hi)
             for s_, sb, err in curves:
-                rax.stairs(sb, edges, color=s_.color, linestyle=s_.ls, linewidth=2.0)
-                rax.stairs(sb + err, edges, baseline=np.clip(sb - err, lo, None), fill=True, color=s_.color,
-                           alpha=0.22, linewidth=0)
+                rax.stairs(sb, edges, color=s_.color, linewidth=2.0)
+                if sig_band:
+                    rax.stairs(sb + err, edges, baseline=np.clip(sb - err, lo, None), fill=True, color=s_.color,
+                               alpha=0.22, linewidth=0)
             rax.set_ylabel("S/B", ha="center")
-            rax.set_xlabel(spec.xlabel, ha="right", x=1.0)
+            rax.set_xlabel(spec.xlabel, ha="right", x=1.0, fontsize=14)
             rax.minorticks_on()
             plt.setp(ax.get_xticklabels(), visible=False)
         else:
-            ax.set_xlabel(spec.xlabel, ha="right", x=1.0)
+            ax.set_xlabel(spec.xlabel, ha="right", x=1.0, fontsize=14)
     return fig
 
 
@@ -384,11 +378,10 @@ def run(output, args) -> None:
                 printed = True
             spec = build_spec(data, args.normalize, args.norm_mode, args.signal_scale, args.sort_by_yield,
                               tuple(args.exclude_syst))
-            fig = draw(spec, cat, logy=args.logy, ratio=args.ratio, ymin=args.ymin, exp_label=args.cms_label)
+            fig = draw(spec, logy=args.logy, ratio=args.ratio, ymin=args.ymin, sig_band=args.signal_band,
+                       bkg_band=args.bkg_band)
             stem = var + ("_log" if args.logy else "") + ("_normalized" if args.normalize else "") + args.tag
-            with plt.rc_context(RC):                 # fonttype / bbox / dpi must be active when saving
-                for fmt in args.formats:
-                    fig.savefig(out_dir / f"{stem}.{fmt}", bbox_inches="tight", dpi=300)
+            save_figure(fig, out_dir, stem, args.formats, dpi=300)
             plt.close(fig)
             print(f"[{cat}] {var} -> {out_dir / stem}.{{{','.join(args.formats)}}}")
 
@@ -397,9 +390,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--coffea", default=COFFEA_OUTPUT, help="coffea file (default: config.COFFEA_OUTPUT)")
     p.add_argument("--cats", nargs="+", choices=CATS, default=CATS)
-    p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=[500], help="signals to draw")
-    p.add_argument("--variables", nargs="+", default=["ht_jets"],  help="only these variables (default: all in the file)")
-    p.add_argument("--signal-scale", nargs="+", type=float, default=[3e3],
+    p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=DEFAULT_MASSES, help="signals to draw (overlaid)")
+    p.add_argument("--variables", nargs="+", default=["ht_jets", 'm_top', 'm_t', 'jet_pt', 'jet_eta', 'jets_multiplicity', 'bjets_multiplicity'],  help="only these variables (default: all in the file)")
+    p.add_argument("--signal-scale", nargs="+", type=float, default=[1.0],
                    help="signal multiplication factor: one value for all signals or one per --masses entry; "
                         "ignored with --normalize")
     p.add_argument("--normalize", action="store_true", help="normalise to unit area (see --norm-mode)")
@@ -422,8 +415,9 @@ def main():
                        f"--exclude-syst: unknown source {x!r}, choose from {list(SIGNAL_SOURCES)}"),
                    help=f"signal systematics left out of the band, any of {list(SIGNAL_SOURCES)} (e.g. --exclude-syst fsr)")
     p.add_argument("--no-syst", action="store_true", help="signal band = MC stat only (all systematics off)")
-    p.add_argument("--cms-label", default="", help='e.g. "Phase-2 Simulation Preliminary" (bold CMS is added)')
-    p.add_argument("--formats", nargs="+", default=["pdf", "png"])
+    p.add_argument("--signal-band", action="store_true", help="draw MC-stat (+) theory band around each signal")
+    p.add_argument("--bkg-band", action="store_true", help="draw the background MC-stat band")
+    p.add_argument("--formats", nargs="+", default=["pdf"], help="file formats (default: pdf)")
     p.add_argument("--out", type=__import__("pathlib").Path, default=VARIABLE_PLOT_DIR)
     p.add_argument("--tag", default="", help="text appended to the file names")
     p.add_argument("--list", action="store_true", help="only list the variables and their x-axis labels")

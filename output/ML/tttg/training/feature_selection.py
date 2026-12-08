@@ -57,9 +57,11 @@ import matplotlib.pyplot as plt
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import roc_auc_score
 
-from tttg.config import (CAT_LABELS, CATS, EPOCHS, MASSES, NN_BINS, PATIENCE, PLOT_DIR, RESULTS_DIR,
+from tttg.config import (CATS, EPOCHS, MASSES, NN_BINS, PATIENCE, PLOT_DIR, RESULTS_DIR,
                          SIG_SYSTS, TRAIN_MIN_EVENTS, TRAIN_SCHEME)
-from tttg.plotting.style import CMS_COLORS, style_axes
+from tttg.plotting.style import CMS_COLORS, apply_paper_style, style_axes
+
+apply_paper_style()
 from tttg.training.feature_importance import FEATURE_LABELS, test_weights
 
 SELECTION_DIR = RESULTS_DIR / "feature_selection"
@@ -347,7 +349,7 @@ def plot_ranking(res, cat, mass, out):
     ax2.set_title("Discrimination (training weights)", fontsize=14)
     style_axes(ax2)
     ax1.set_ylim(-0.7, len(rows) - 0.3)
-    fig.suptitle(f"{CAT_LABELS.get(cat, cat)}, Signal_{mass}", fontsize=15)
+    fig.suptitle(rf"$m_T$ = {mass} GeV", fontsize=15)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150)
@@ -387,7 +389,7 @@ def plot_performance(res, cat, mass, out, metric="limit"):
                 ax.axhspan(mu - sd, mu + sd, color=c, alpha=0.12)
     ax.set_xlabel("number of features (top of the non-redundant separation ranking)", fontsize=13)
     ax.set_ylabel(_METRIC_LABEL[metric], fontsize=13)
-    ax.set_title(f"{CAT_LABELS.get(cat, cat)}, Signal_{mass}", fontsize=14)
+    ax.set_title(rf"$m_T$ = {mass} GeV", fontsize=14)
     ax.legend(fontsize=9, loc="best")
     style_axes(ax)
     fig.tight_layout()
@@ -423,7 +425,7 @@ def plot_vs_mass(cat, out):
                 ax.text(j, i, ("x " if data[m][n]["selected"] else "") + f"{M[i, j]:.3f}", ha="center", va="center",
                         fontsize=6.5, color="w" if M[i, j] < 0.6 * np.nanmax(M) else "k")
     ax.set_xlabel("signal mass [GeV]", fontsize=14)
-    ax.set_title(f"{CAT_LABELS.get(cat, cat)}: separation  (x = selected)", fontsize=14)
+    ax.set_title("separation  (x = selected)", fontsize=14)
     fig.colorbar(im, ax=ax, label=r"$\langle S^2\rangle$")
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)

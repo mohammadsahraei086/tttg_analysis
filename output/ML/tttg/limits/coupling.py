@@ -13,9 +13,9 @@ import pandas as pd
 from scipy.optimize import curve_fit
 
 from tttg.config import (CATS, G_LIMITS_JSON, LAMBDA_TEV, MASSES, XSEC_G_COLUMN, XSEC_MASS_COLUMN,
-                         XSEC_TABLE, XSEC_UNIT_FACTOR, XSEC_VALUE_COLUMN, CAT_LABELS, LIMIT_PLOT_DIR)
+                         XSEC_TABLE, XSEC_UNIT_FACTOR, XSEC_VALUE_COLUMN, LIMIT_PLOT_DIR)
 from tttg.limits.io import load_limits, load_signal_xsecs, xsec_limits
-from tttg.plotting.g_limits import plot_all, plot_g_limit
+from tttg.plotting.g_limits import plot_g_limit
 
 POWERS = (4, 5, 6, 7, 8)
 
@@ -64,11 +64,9 @@ def main(show=False):
         json.dump({c: {str(m): (None if np.isnan(v) else v) for m, v in d.items()}
                    for c, d in limits.items()}, f, indent=1)
 
-    LIMIT_PLOT_DIR.mkdir(parents=True, exist_ok=True)
-    for cat in CATS:
+    for cat in CATS:                       # one plot per category -> plots/limits/<cat>/g_limit.pdf, no category label
         print(cat, {m: round(v, 3) for m, v in limits[cat].items()})
-        plot_g_limit(limits[cat], CAT_LABELS[cat], out=LIMIT_PLOT_DIR / f"g_limit_{cat}.png")
-    plot_all(limits)
+        plot_g_limit(limits[cat], LIMIT_PLOT_DIR, cat=cat)
     if show:
         plt.show()
 

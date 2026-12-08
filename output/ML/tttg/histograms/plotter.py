@@ -1,152 +1,205 @@
-"""Stacked-background / signal NN-output control plots."""
-import numpy as np
+"""NN-output plots: stacked backgrounds + signal, in the common style of the three channels.
+
+* Backgrounds are the groups of config.BACKGROUNDS (same grouping, colours and stacking order as in the limit and in the
+  other channels), drawn as stacked bars; the signal is a black hatched line.
+* The plot carries no category label (the plots go to plots/nn_histograms/<cat>/); the channel is written top left.
+* Without --normalize the y axis is the (luminosity-weighted) number of events per NN bin.
+* --normalize, three modes (--norm-mode), the same as in tttg/plotting/variables.py:
+    stack       total background = 1 (composition kept), signal = 1 (sums of the bins)            (default, as in
+                the shared script: every background component divided by the sum of all components before stacking)
+    process     every process = 1, drawn as its own line (pure shape comparison)
+    stack-each  every background group normalised to its own unit area (content / sum(content * width)) and then
+                stacked, signal likewise: exactly the normalisation of the original script of this module
+
+Command line examples (from the project root):
+    python -m tttg.histograms.plotter --cats sEFT --masses 500 1500 3000
+    python -m tttg.histograms.plotter --cats sEFT --normalize                       # total background = 1, signal = 1
+    python -m tttg.histograms.plotter --cats sEFT --normalize --norm-mode process   # one line per process
+    python -m tttg.histograms.plotter --cats sEFT --normalize --norm-mode stack-each
+    python -m tttg.histograms.plotter --cats sEFT --signal-scale 100 --formats pdf png
+    python -m tttg.histograms.plotter --cats sEFT --normalize --no-logy             # linear y axis
+"""
+import argparse
+import math
+import re
+from dataclasses import dataclass, field
+
 import matplotlib.pyplot as plt
+import numpy as np
 
-from tttg.config import CATS, MASSES, NN_HIST_PLOT_DIR, NN_PLOT_BACKGROUNDS
-from tttg.data.features import PrepareFeaturesForTraning
-from tttg.histograms.extractor import ExtractHistData
-from tttg.histograms.nn_histograms import get_histograms
-from tttg.plotting.style import CMS_NAMED as cms_color
+from tttg.config import BACKGROUNDS, CATS, MASSES, NN_HIST_PLOT_DIR
+from tttg.plotting.style import (BG_ALPHA, FIGSIZE, NN_XLABEL, SIG_COLOR, apply_paper_style, bkg_color,
+                                 channel_label, paper_axes, save_figure)
+
+apply_paper_style()
+
+NORM_MODES = ("stack", "process", "stack-each")
 
 
-class Plotter:
-    def __init__(self, hist_info):
-        self.hist_info = hist_info
-        self.colors = [cms_color["red"], cms_color["orange"], cms_color["purple"],
-                       cms_color["beige"], cms_color["blue"], cms_color["dark_gray"],
-                       cms_color["light_blue"], cms_color["brown"], cms_color["dark_orange"],
-                       cms_color["gray"], cms_color["yellow-green"], cms_color["cyan"]]
+# =====================================================================================================
+# what is drawn (after scaling / normalisation)
+# =====================================================================================================
+@dataclass
+class NNSpec:
+    edges: np.ndarray
+    ylabel: str
+    stacked: bool
+    signal: np.ndarray
+    signal_label: str
+    backgrounds: list = field(default_factory=list)      # (label, values, colour), in stacking order
 
-    def define_figure(self):
-        # self.fig, (self.ax, self.rax) = plt.subplots(
-        #     2, 1, figsize=(10, 8), 
-        #     gridspec_kw={"height_ratios": [3, 1], "hspace": 0.0}, 
-        #     sharex=True
-        # )
-        self.fig, self.ax = plt.subplots(
-            1, figsize=(10, 8)
-        )
 
-    def plot_datamc(self):
-        
-        bottom = np.zeros(len(self.hist_info.bin_centers))
-        for i, (name, values) in enumerate(self.hist_info.backgrounds.items()):
-            self.ax.bar(
-                self.hist_info.bin_centers, values, width=self.hist_info.bin_widths,
-                bottom=bottom, alpha=0.8, label=name, color=self.colors[i],
-                edgecolor='black', linewidth=0.5
-            )
-            bottom += values
-            
-        # self.ax.errorbar(
-        #     self.hist_info.bin_centers, self.hist_info.data, yerr=self.hist_info.stat,
-        #     fmt='o', color='black', markersize=5, capsize=0,
-        #     linewidth=2, label='Data'
-        # )
-        
-        for i, (name, values) in enumerate(self.hist_info.signals.items()):
-            self.ax.step(
-                self.hist_info.bins, np.append(values, values[-1])*1, where='post',
-                alpha=1, linestyle="dashed", label=name, color=self.colors[4], linewidth=2
-            )
-        
-        # lower = self.hist_info.total_backgrounds - self.hist_info.syst
-        # upper = self.hist_info.total_backgrounds + self.hist_info.syst
-        # self.ax.fill_between(
-        #     self.hist_info.bins,
-        #     np.append(lower, lower[-1]),
-        #     np.append(upper, upper[-1]),
-        #     step='post', facecolor="None", alpha=0.9, hatch='////',
-        #     label="stat unc.", edgecolor='black', linewidth=0
-        # )
-        
-        # cats = {"emu": "$e\mu$", "ee": "$ee$", "mumu": "$\mu\mu$"}
-        # self.ax.text(0.75, 0.45, cats[channel], transform=self.ax.transAxes, 
-        #        fontsize=20, fontweight='bold', va='top')
+def signal_label(name, scale=1.0):
+    m = re.fullmatch(r"Signal_(\d+)", name)
+    base = rf"Signal ($m_T$ = {m.group(1)} GeV)" if m else name.replace("_", " ")
+    return base if scale == 1 else rf"{base} ($\times${scale:g})"
 
-        self.ax.minorticks_on()
-        self.ax.tick_params(axis='both', which='major', labelsize=14, width=2, length=8)
-        self.ax.tick_params(axis='both', which='minor', labelsize=12, width=1.5, length=5)
-        
-        # for label in ax.get_xticklabels() + ax.get_yticklabels():
-        #     label.set_fontweight('bold')
-        
-        for spine in self.ax.spines.values():
-            spine.set_linewidth(2)
-        
-        self.ax.set_ylabel('Events', fontsize=20)
-        self.ax.set_xlabel(self.hist_info.ax_label, fontsize=20)
-        self.ax.set_xlim(self.hist_info.bins[0], self.hist_info.bins[-1])
-        self.ax.legend(fontsize=12, loc='best', frameon=True,
-                   framealpha=1.0,
-                   edgecolor='black',
-                   fancybox=False)
-        self.ax.grid(True, alpha=0.3)
-        # self.ax.autoscale(enable=True, axis='y', tight=False)
-        # self.ax.margins(y=0.2)
-        # self.ax.set_yscale('log')
-        # self.ax.set_title(f'Normalized differential cross section/{self.x_axis_name}', fontsize=16)
-    
-    def plot_ratio(self):
-        ratio = self.hist_info.data / self.hist_info.total_backgrounds
-        ratio_err = self.hist_info.stat / self.hist_info.total_backgrounds
 
-        # Plot ratio
-        self.rax.errorbar(self.hist_info.bin_centers, ratio, yerr=ratio_err, 
-                          fmt='o', color='black', markersize=5, linewidth=1.5,
-                          capsize=0, capthick=1.5, label='Data/MC')
+def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_scale=1.0):
+    """NNSpec from a HistInfo (ExtractHistData, normalize=False, MC_BCs=config.BACKGROUNDS).
 
-        self.rax.axhline(y=1.0, color='red', linestyle='--', linewidth=1.5)
+    The bins are NOT divided by their width in any mode: the NN bins of the limit are equal, and a merged-bin
+    histogram is shown as the limit sees it. Only "stack-each" divides by the widths (unit AREA), as the original script.
+    """
+    if norm_mode not in NORM_MODES:
+        raise ValueError(f"unknown norm_mode {norm_mode!r}, choose from {NORM_MODES}")
+    edges = np.asarray(hist_info.bins, dtype=float)
+    widths = np.diff(edges)
+    sig = np.asarray(hist_info.signals[signal], dtype=float)
+    groups = [(g, np.asarray(v, dtype=float)) for g, v in hist_info.backgrounds.items()]
+    by_area = normalize and norm_mode == "stack-each"
 
-        syst_unc_ratio = self.hist_info.syst / self.hist_info.total_backgrounds
-        lower = 1 - syst_unc_ratio
-        upper = 1 + syst_unc_ratio
-        self.rax.fill_between(self.hist_info.bins, np.append(lower, lower[-1]), np.append(upper, upper[-1]),
-                 step='post', facecolor="None", alpha=0.9, hatch='////',
-                 label='Syst. Unc.', edgecolor='black', linewidth=0)
+    def unit(v):                                          # normalisation factor of one histogram
+        t = (v * widths).sum() if by_area else v.sum()
+        return 1.0 / t if t > 0 else 1.0
 
-        # Set labels and limits
-        self.rax.set_xlabel(self.hist_info.ax_label, fontsize=15)
-        self.rax.set_ylabel('Data/MC')
-        self.rax.set_ylim(0.5, 2)
-        self.rax.set_xlim(self.hist_info.bins[0], self.hist_info.bins[-1])
-        self.rax.grid(True, alpha=0.3)
-        self.rax.set_xlim(self.ax.get_xlim())
-
-        # Add bin edges as x-ticks
-        # ax_bottom.set_xticks(bins)
-    
-    def plot_histogram(self, normalized=False, cat="noEFT"):
-        self.define_figure()
-        self.plot_datamc()
-        # self.plot_ratio()
-
-        out_dir = NN_HIST_PLOT_DIR / cat
-        out_dir.mkdir(parents=True, exist_ok=True)
-        if normalized:
-            plt.savefig(out_dir / f"{list(self.hist_info.signals.keys())[0]}_normalized.png", dpi=300, bbox_inches="tight")
+    if not normalize:
+        scale = float(signal_scale)
+        bk = [(g, v) for g, v in groups]
+        sg = sig * scale
+    else:
+        scale = 1.0
+        tot = sum(v.sum() for _, v in groups)
+        if norm_mode == "stack":
+            f_tot = 1.0 / tot if tot > 0 else 1.0
+            bk = [(g, v * f_tot) for g, v in groups]
         else:
-            plt.savefig(out_dir / f"{list(self.hist_info.signals.keys())[0]}.png", dpi=300, bbox_inches="tight")
-        # plt.show()
-        plt.close()
+            bk = [(g, v * unit(v)) for g, v in groups]
+        sg = sig * unit(sig)
+
+    return NNSpec(edges=edges, ylabel="Normalized distribution" if normalize else "Events",
+                  stacked=not (normalize and norm_mode == "process"), signal=sg,
+                  signal_label=signal_label(signal, scale),
+                  backgrounds=[(g, v, bkg_color(g, i)) for i, (g, v) in enumerate(bk)])
 
 
+# =====================================================================================================
+# drawing
+# =====================================================================================================
+def _ylim(spec, logy, ymin, ymax, legend_rows):
+    """y range: the legend (upper right) and the channel label must not hide the data."""
+    if spec.stacked:
+        tot = sum(v for _, v, _ in spec.backgrounds) if spec.backgrounds else np.zeros_like(spec.signal)
+        parts = [tot, spec.signal]
+    else:
+        parts = [v for _, v, _ in spec.backgrounds] + [spec.signal]
+    top = max(float(p.max()) for p in parts)
+    frac = min(0.6, 0.065 * legend_rows + 0.15)           # share of the axes height taken by the legend
+    if not logy:
+        return (ymin if ymin is not None else 0.0), (ymax if ymax is not None else top / (1 - frac))
+    pos = np.concatenate([p[p > 0] for p in parts])
+    floor = ymin if ymin is not None else 10 ** math.floor(math.log10(max(pos.min(), top * 1e-7)))
+    hi = ymax if ymax is not None else 10 ** ((math.log10(top) - frac * math.log10(floor)) / (1 - frac))
+    return floor, hi
+
+
+def draw(spec, logy=True, ymin=None, ymax=None):
+    edges = spec.edges
+    widths = np.diff(edges)
+    fig, ax = plt.subplots(figsize=FIGSIZE)
+
+    if spec.stacked:
+        bottom = np.zeros(len(widths))
+        for label, v, color in spec.backgrounds:
+            ax.bar(edges[:-1], v, width=widths, bottom=bottom, align="edge", color=color, alpha=BG_ALPHA,
+                   label=label)
+            bottom += v
+        ax.stairs(spec.signal, edges, fill=False, edgecolor=SIG_COLOR, linewidth=2, hatch="///",
+                  label=spec.signal_label)
+    else:                                                  # one unit-area line per process
+        for label, v, color in spec.backgrounds:
+            ax.stairs(v, edges, color=color, linewidth=2, label=label)
+        ax.stairs(spec.signal, edges, color=SIG_COLOR, linewidth=2, linestyle="--", label=spec.signal_label)
+
+    ncol = 2
+    lo, hi = _ylim(spec, logy, ymin, ymax, math.ceil((len(spec.backgrounds) + 1) / ncol))
+    if logy:
+        ax.set_yscale("log")
+    ax.set_ylim(lo, hi)
+    ax.set_xlim(edges[0], edges[-1])
+    ax.set_xlabel(NN_XLABEL, fontsize=14)
+    ax.set_ylabel(spec.ylabel, fontsize=14)
+    ax.set_title("")
+
+    channel_label(ax)
+    leg = ax.legend(framealpha=0.0, fontsize=12, ncol=ncol, loc="upper right", bbox_to_anchor=(0.995, 0.9))
+    leg.set_alignment("left")
+    paper_axes(ax)
+    fig.tight_layout()
+    return fig
+
+
+def file_stem(signal, normalize, norm_mode, tag=""):
+    stem = signal
+    if normalize:
+        stem += "_normalized" + ("" if norm_mode == "stack" else f"_{norm_mode.replace('-', '')}")
+    return stem + tag
+
+
+# =====================================================================================================
+# command line
+# =====================================================================================================
 def main():
-    import argparse
-
-    p = argparse.ArgumentParser(description="NN-output control plots (normalised) per category and mass.")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--cats", nargs="+", choices=CATS, default=CATS)
     p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=MASSES)
+    p.add_argument("--normalize", action="store_true", help="normalise (see --norm-mode); default: events per bin")
+    p.add_argument("--norm-mode", choices=NORM_MODES, default="stack",
+                   help="stack: total background = 1, composition kept, signal = 1 (default); process: every "
+                        "process = 1 as separate lines; stack-each: every background normalised to unit area on its "
+                        "own and then stacked, like the original script")
+    p.add_argument("--signal-scale", type=float, default=1.0,
+                   help="signal multiplication factor (ignored with --normalize)")
+    p.add_argument("--logy", action=argparse.BooleanOptionalAction, default=True,
+                   help="logarithmic y axis (default on; --no-logy for a linear axis)")
+    p.add_argument("--ymin", type=float, default=None, help="lower y limit (default: automatic)")
+    p.add_argument("--ymax", type=float, default=None, help="upper y limit (default: automatic)")
+    p.add_argument("--formats", nargs="+", default=["pdf"], help="file formats (default: pdf)")
+    p.add_argument("--tag", default="", help="text appended to the file names")
     args = p.parse_args()
+
+    # imported here: they need torch / coffea, the drawing code above does not
+    from tttg.data.features import PrepareFeaturesForTraning
+    from tttg.histograms.extractor import ExtractHistData
+    from tttg.histograms.nn_histograms import get_histograms
 
     dataset = PrepareFeaturesForTraning()
     for cat in args.cats:
         for m in args.masses:
-            folds_with_sample = dataset.get_folds_with_sample(signal=f"Signal_{m}", cat=cat)
-            hists = get_histograms(m, folds_with_sample, cat)
-            extractor = ExtractHistData(hists.copy(), normalize=True)
-            hist_data = extractor.extract_hist_info(MC_BCs=NN_PLOT_BACKGROUNDS, signals=[f"Signal_{m}"])
-            Plotter(hist_data).plot_histogram(normalized=True, cat=cat)
+            name = f"Signal_{m}"
+            hists = get_histograms(m, dataset.get_folds_with_sample(signal=name, cat=cat), cat)
+            hd = ExtractHistData(hists, normalize=False).extract_hist_info(
+                MC_BCs=BACKGROUNDS, signals=[name], syst=False)
+            spec = build_spec(hd, name, args.normalize, args.norm_mode, args.signal_scale)
+            ymin, ymax = args.ymin, args.ymax
+            if args.normalize and args.norm_mode == "stack" and args.logy:   # same fixed range as the other channels
+                ymin = 1e-3 if ymin is None else ymin
+                ymax = 1e2 if ymax is None else ymax
+            fig = draw(spec, logy=args.logy, ymin=ymin, ymax=ymax)
+            stem = file_stem(name, args.normalize, args.norm_mode, args.tag)
+            for path in save_figure(fig, NN_HIST_PLOT_DIR / cat, stem, args.formats, dpi=300):
+                print(f"[{cat}] {name} -> {path}")
+            plt.close(fig)
 
 
 if __name__ == "__main__":

@@ -12,8 +12,11 @@ import torch
 from tttg.config import (CATS, EPOCHS, MASSES, N_SEEDS, PATIENCE, RF_BENCHMARK_AUC, TRAIN_MIN_EVENTS,
                          TRAIN_PLOT_DIR, TRAIN_SCHEME, TRAIN_SEED, model_path, model_paths)
 from tttg.data.features import PrepareFeaturesForTraning
+from tttg.plotting.style import apply_paper_style
 from tttg.training.model import OptimizedHEPClassifier
 from tttg.training.trainer import OptimizedTrainer
+
+apply_paper_style()
 
 def _train_plotter(
     m: int,
@@ -29,7 +32,7 @@ def _train_plotter(
     axes[0].plot(val_losses, label='Validation', linewidth=2)
     axes[0].set_xlabel('Epoch')
     axes[0].set_ylabel('Loss')
-    axes[0].set_title(f'Training and Validation Loss For Siganl_{m}')
+    axes[0].set_title(rf'Training and Validation Loss, $m_T$ = {m} GeV')
     axes[0].legend()
     axes[0].grid(True)
     
@@ -38,7 +41,7 @@ def _train_plotter(
     axes[1].axhline(y=RF_BENCHMARK_AUC, color='r', linestyle='--', label='RF Benchmark')
     axes[1].set_xlabel('Epoch')
     axes[1].set_ylabel('AUC')
-    axes[1].set_title(f'Training and Validation AUC For Siganl_{m}')
+    axes[1].set_title(rf'Training and Validation AUC, $m_T$ = {m} GeV')
     axes[1].legend()
     axes[1].grid(True)
     
@@ -121,7 +124,7 @@ def _test_plotter(
                      histtype='step', color='k', linewidth=1.5, label='Background (xsec-weighted)')
     axes[0].set_xlabel('NN Output Score')
     axes[0].set_ylabel('Density')
-    axes[0].set_title(f'Prediction Distributions; Signal_{m}')
+    axes[0].set_title(rf'Prediction Distributions, $m_T$ = {m} GeV')
     axes[0].text(0.5, 0.95, f'KS = {ks_stat:.4f}',
                  transform=axes[0].transAxes, fontsize=12, verticalalignment='top',
                  bbox=dict(boxstyle='round', facecolor='white', alpha=0.8))
@@ -138,7 +141,7 @@ def _test_plotter(
     axes[1].plot([0, 1], [0, 1], 'k--', label='Random')
     axes[1].set_xlabel('False Positive Rate')
     axes[1].set_ylabel('True Positive Rate')
-    axes[1].set_title(f'ROC Curve Signal_{m}')
+    axes[1].set_title(rf'ROC Curve, $m_T$ = {m} GeV')
     axes[1].legend()
     axes[1].grid(True, alpha=0.3)
     
