@@ -498,13 +498,13 @@ class HistManager:
         ############################  Multiplicity ###################
         self.add_axis("jet_multiplicity",
                       "Jet Multiplicity",
-                      bins=9,
+                      bins=8,
                       start=8,
                       stop=16,
                       function = lambda events: events.nGoodJets)
         self.add_axis("bjet_multiplicity",
                       "BJet Multiplicity",
-                      bins=5,
+                      bins=6,
                       start=2,
                       stop=8,
                       function = lambda events: events.nGoodBJets)

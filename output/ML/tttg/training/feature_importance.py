@@ -306,12 +306,14 @@ def plot_one(res, cat, mass, out, top=None):
     y = np.arange(len(order))
     fig, ax = plt.subplots(figsize=(6.4, 0.3 * len(order) + 2.2))
     ax.barh(y, [feats[n]["importance_mean"] for n in order], 0.7,
-            xerr=[feats[n]["importance_std"] for n in order], color=IMPORTANCE_COLOR,
-            error_kw={"elinewidth": 1.5, "capsize": 3})
-    if res.get("method") == "gradient" and res.get("vector_agg", "none") != "max":
-        n_cols = sum(f["n_columns"] for f in feats.values()) if res.get("vector_agg") == "mean" else len(feats)
-        ax.axvline(100.0 / n_cols, color="k", ls="--", lw=1.2, label="equal share of every input")
-        ax.legend(loc="center right", fontsize=10, framealpha=0.0)
+            # xerr=[feats[n]["importance_std"] for n in order],
+            color=IMPORTANCE_COLOR,
+            # error_kw={"elinewidth": 1.5, "capsize": 3}
+           )
+    # if res.get("method") == "gradient" and res.get("vector_agg", "none") != "max":
+    #     n_cols = sum(f["n_columns"] for f in feats.values()) if res.get("vector_agg") == "mean" else len(feats)
+    #     ax.axvline(100.0 / n_cols, color="k", ls="--", lw=1.2, label="equal share of every input")
+    #     ax.legend(loc="center right", fontsize=10, framealpha=0.0)
     ax.set_yticks(y)
     ax.set_yticklabels([label(n, feats[n]["n_columns"]) for n in order], fontsize=12 if len(order) < 40 else 9)
     # the unit / method (res["unit"], res["weights_label"]) stays in the json: quote it in the caption
@@ -476,7 +478,7 @@ def main():
     p.add_argument("--method", choices=["permutation", "gradient"], default="gradient",
                    help="gradient (default): sensitivity of the output on real events; permutation: performance loss "
                         "when a variable is shuffled (unreliable here: the inputs are functions of each other)")
-    p.add_argument("--vector-agg", choices=["mean", "max", "none"], default="max",
+    p.add_argument("--vector-agg", choices=["mean", "max", "none"], default="mean",
                    help="gradient method: how the columns of a vector variable (jet_pt, ...) become one number: "
                         "mean per-column share (default, not summed), the largest column, or none = every column "
                         "separately")

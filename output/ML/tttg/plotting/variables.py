@@ -391,7 +391,7 @@ def main():
     p.add_argument("--coffea", default=COFFEA_OUTPUT, help="coffea file (default: config.COFFEA_OUTPUT)")
     p.add_argument("--cats", nargs="+", choices=CATS, default=CATS)
     p.add_argument("--masses", nargs="+", type=int, choices=MASSES, default=DEFAULT_MASSES, help="signals to draw (overlaid)")
-    p.add_argument("--variables", nargs="+", default=["ht_jets", 'm_top', 'm_t', 'jet_pt', 'jet_eta', 'jets_multiplicity', 'bjets_multiplicity'],  help="only these variables (default: all in the file)")
+    p.add_argument("--variables", nargs="+", default=["ht_jets", "s_t", 'm_top', 'm_t', 'jet_pt', 'jet_eta', 'jets_multiplicity', 'bjets_multiplicity'],  help="only these variables (default: all in the file)")
     p.add_argument("--signal-scale", nargs="+", type=float, default=[1.0],
                    help="signal multiplication factor: one value for all signals or one per --masses entry; "
                         "ignored with --normalize")
