@@ -47,7 +47,7 @@ def _train_plotter(
     
     plt.tight_layout()
     tag = ("" if fold is None else f"_fold{fold}") + ("" if seed is None else f"_seed{seed}")
-    out = TRAIN_PLOT_DIR / cat / f"training_curves_{m}{tag}.png"
+    out = TRAIN_PLOT_DIR / cat / f"training_curves_{m}{tag}.pdf"
     out.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(out, dpi=150)
     plt.close(fig)
@@ -146,7 +146,7 @@ def _test_plotter(
     axes[1].grid(True, alpha=0.3)
     
     plt.tight_layout()
-    out = TRAIN_PLOT_DIR / cat / f"nn_performance_{m}{'' if fold is None else f'_fold{fold}'}.png"
+    out = TRAIN_PLOT_DIR / cat / f"nn_performance_{m}{'' if fold is None else f'_fold{fold}'}.pdf"
     out.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(out, dpi=150)
     plt.close(fig)

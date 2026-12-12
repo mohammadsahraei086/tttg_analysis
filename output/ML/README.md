@@ -41,7 +41,7 @@ ML/
 ├── output/<cat>/mT<m>/output_root/   ROOT files + datacards (Combine inputs)
 ├── results/                    limits_pyhf.json, limits_combine.json, g_limits.json
 ├── plots/
-│   ├── training/<cat>/         training_curves_<m>.png, nn_performance_<m>.png (no category label)
+│   ├── training/<cat>/         training_curves_<m>.pdf, nn_performance_<m>.pdf (no category label)
 │   ├── nn_histograms/<cat>/    Signal_<m>[_normalized[_process|_stackeach]].pdf
 │   ├── variables/<cat>/        input-variable control plots (pdf)
 │   └── limits/<cat>/           xsec_limit.pdf, g_limit.pdf, compare_pyhf_combine.pdf
@@ -54,11 +54,11 @@ ML/
 | # | step | command | reads | writes |
 |---|------|---------|-------|--------|
 | 1 | train + test NNs (cross-section weighted, see `CHANGES.md`) | `python -m tttg.training.train_eval [--cats ..] [--masses ..] [--scheme proc:0.5\|baseline\|proc:<a>] [--min-events N \| --keep-low-stat] [--seed S] [--folds 0 1]` | coffea | `models/<cat>/Signal_<m>_fold<f>_seed<k>.pth` (+ `.json`), `plots/training/` (2-fold, see `CHANGES.md` §7) |
-| 2 | NN-output control plots | `python -m tttg.histograms.plotter [--cats ..] [--masses ..] [--normalize [--norm-mode stack\|process\|stack-each]] [--signal-scale X] [--no-logy] [--formats pdf png]` | coffea, `models/` | `plots/nn_histograms/` |
+| 2 | NN-output control plots | `python -m tttg.histograms.plotter [--cats ..] [--masses ..] [--normalize [--norm-mode stack\|process\|stack-each]] [--signal-scale X] [--no-logy] [--auto-ylim] [--formats pdf png]` | coffea, `models/` | `plots/nn_histograms/` |
 | 3 | pyhf limits on μ | `python -m tttg.limits.pyhf_limits [--bkg-mode norm\|uncorrelated] [--bkg-grouping total\|groups] [--no-sig-stat]` | coffea, `models/` | `results/limits_pyhf.json` |
 | 4 | ROOT files / Combine inputs | `python -m tttg.limits.root_files [--no-rebin] [--out DIR]` | coffea, `models/` | `output/` |
 | 5 | Combine cross-check | `python -m tttg.limits.combine [--cats ..] [--masses ..] [--cards-only]` | `output/` | `results/limits_combine.json` |
-| 6 | cross-section limit plots | `python -m tttg.plotting.xsec_limits [--cats ..] [--no-bands] [--no-theory] [--formats ..] [--limits FILE]` | `results/`, coffea | `plots/limits/` |
+| 6 | cross-section limit plots | `python -m tttg.plotting.xsec_limits [--cats ..] [--no-bands] [--no-theory] [--no-theory-band] [--auto-ylim] [--formats ..] [--limits FILE]` | `results/`, coffea | `plots/limits/` |
 | 7 | g/Λ limits | `python -m tttg.limits.coupling [--show]` | `results/limits_pyhf.json`, `inputs/`, coffea | `results/g_limits.json`, `plots/limits/` |
 | 8 | pyhf vs Combine | `python -m tttg.plotting.compare` | both limit jsons | `plots/limits/<cat>/compare_pyhf_combine.pdf` |
 
@@ -68,6 +68,8 @@ ML/
 - Signal MC-statistical uncertainty is included by default (`--no-sig-stat` to switch it off).
 
 **Plot style.** All paper plots share `tttg/plotting/style.py` (serif STIX fonts, colours, channel label, PDF output) and carry no category label: the category is the directory (`plots/<kind>/<cat>/`). `--normalize` modes: `stack` (total background = 1, signal = 1), `process` (every process = 1, separate lines), `stack-each` (every group normalised to unit area, then stacked). Control plots (`tttg.plotting.variables`) overlay m_T = 500/1500/3000 GeV; uncertainty bands only with `--signal-band` / `--bkg-band`.
+
+**Style update (control and limit plots).** Figures are (4.0, 3.2) in so the text stays legible when scaled down. Backgrounds are stacked without borders, the signal is an outline with thin diagonal hatching (black for a single signal, in its mass colour when several masses are overlaid), and the control plots (`variables`, NN output, multiplicity diagnostic) keep the `--masses` option as it was (all listed masses in ONE plot), overflow off, channel name above the axes on the left and "3 ab$^{-1}$, $\sqrt{s}$ = 14 TeV" on the right (normalised plots included). The limit plot shows "Median expected" and the theory curve with its uncertainty band (muR, muF, ISR, FSR, PDF in quadrature; `--no-theory-band` switches it off). The y range of the limit and NN-output plots stays the fixed one of the other channels unless `--auto-ylim` is given.
 
 Steps 3 and 4 share the same rebinning (`bin_merger` in `pyhf_limits.py`), so the Combine inputs match the pyhf model.
 

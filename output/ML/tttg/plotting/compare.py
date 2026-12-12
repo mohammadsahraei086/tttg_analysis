@@ -14,7 +14,7 @@ from matplotlib.ticker import MultipleLocator
 
 from tttg.config import BAND_INDEX, CATS, LIMITS_COMBINE_JSON, LIMITS_JSON, LIMIT_PLOT_DIR, MASSES
 from tttg.limits.io import load_limits
-from tttg.plotting.style import (EXPECTED_COLOR, MASS_XLABEL, THEORY_COLOR, apply_paper_style, save_figure)
+from tttg.plotting.style import (EXPECTED_COLOR, FIGSIZE_RATIO, MASS_XLABEL, THEORY_COLOR, apply_paper_style, save_figure)
 
 apply_paper_style()
 
@@ -48,18 +48,18 @@ def main():
         for m, x, y, r in zip(MASSES, a, c, ratio):
             print(f"{cat:10}{m:>6}{x:>10.3g}{y:>10.3g}{r:>14.3f}")
 
-        fig, (top, bot) = plt.subplots(2, 1, figsize=(6.4, 6.4), sharex=True,
+        fig, (top, bot) = plt.subplots(2, 1, figsize=FIGSIZE_RATIO, sharex=True,
                                        gridspec_kw={"height_ratios": [3, 1], "hspace": 0.06})
-        top.plot(masses, a, "o--", color=THEORY_COLOR, lw=2, ms=6, label="pyhf")
-        top.plot(masses, c, "s-", color=EXPECTED_COLOR, lw=2, ms=6, label="Combine")
+        top.plot(masses, a, "o--", color=THEORY_COLOR, lw=2, ms=5, label="pyhf")
+        top.plot(masses, c, "s-", color=EXPECTED_COLOR, lw=2, ms=5, label="Combine")
         top.set_yscale("log")
-        top.set_ylabel(r"Expected 95% CL limit on $\mu$", fontsize=14)
-        leg = top.legend(fontsize=12, framealpha=0.0, loc="upper left")
+        top.set_ylabel(r"Expected 95% CL limit on $\mu$")
+        leg = top.legend(framealpha=0.0, loc="upper left")
         leg.set_alignment("left")
         bot.plot(masses, ratio, "o-", color=EXPECTED_COLOR, lw=2, ms=5)
         bot.axhline(1, color="gray", lw=1)
-        bot.set_ylabel("Combine / pyhf", fontsize=12)
-        bot.set_xlabel(MASS_XLABEL, fontsize=14)
+        bot.set_ylabel("Combine / pyhf")
+        bot.set_xlabel(MASS_XLABEL)
         for ax in (top, bot):
             ax.grid(False)
             ax.xaxis.set_major_locator(MultipleLocator(500))

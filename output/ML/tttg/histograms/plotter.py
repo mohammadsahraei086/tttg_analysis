@@ -1,8 +1,11 @@
 """NN-output plots: stacked backgrounds + signal, in the common style of the three channels.
 
 * Backgrounds are the groups of config.BACKGROUNDS (same grouping, colours and stacking order as in the limit and in the
-  other channels), drawn as stacked bars; the signal is a black hatched line.
-* The plot carries no category label (the plots go to plots/nn_histograms/<cat>/); the channel is written top left.
+  other channels), stacked WITHOUT borders; the signal is a black outline with thin diagonal hatching.
+* The plot carries no category label (the plots go to plots/nn_histograms/<cat>/); the channel name is written ABOVE the
+  axes on the left and "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right (also for normalised plots).
+* The y range is automatic from the data. In the normalised stack with a log axis the range is fixed to 1e-3 ... 1e2
+  (the same in the other channels), unless --auto-ylim is given.
 * Without --normalize the y axis is the (luminosity-weighted) number of events per NN bin.
 * --normalize, three modes (--norm-mode), the same as in tttg/plotting/variables.py:
     stack       total background = 1 (composition kept), signal = 1 (sums of the bins)            (default, as in
@@ -18,6 +21,7 @@ Command line examples (from the project root):
     python -m tttg.histograms.plotter --cats sEFT --normalize --norm-mode stack-each
     python -m tttg.histograms.plotter --cats sEFT --signal-scale 100 --formats pdf png
     python -m tttg.histograms.plotter --cats sEFT --normalize --no-logy             # linear y axis
+    python -m tttg.histograms.plotter --cats sEFT --normalize --auto-ylim           # data-driven y range, not the fixed one
 """
 import argparse
 import math
@@ -28,8 +32,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from tttg.config import BACKGROUNDS, CATS, MASSES, NN_HIST_PLOT_DIR
-from tttg.plotting.style import (BG_ALPHA, FIGSIZE, NN_XLABEL, SIG_COLOR, apply_paper_style, bkg_color,
-                                 channel_label, paper_axes, save_figure)
+from tttg.plotting.style import (BG_ALPHA, FIGSIZE, NN_XLABEL, SIG_COLOR, apply_paper_style, bkg_color, draw_signal,
+                                 paper_axes, save_figure, signal_handle, top_labels)
 
 apply_paper_style()
 
@@ -97,14 +101,14 @@ def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_sca
 # drawing
 # =====================================================================================================
 def _ylim(spec, logy, ymin, ymax, legend_rows):
-    """y range: the legend (upper right) and the channel label must not hide the data."""
+    """y range: the legend (upper right) must not hide the data (the channel label is above the axes)."""
     if spec.stacked:
         tot = sum(v for _, v, _ in spec.backgrounds) if spec.backgrounds else np.zeros_like(spec.signal)
         parts = [tot, spec.signal]
     else:
         parts = [v for _, v, _ in spec.backgrounds] + [spec.signal]
     top = max(float(p.max()) for p in parts)
-    frac = min(0.6, 0.065 * legend_rows + 0.15)           # share of the axes height taken by the legend
+    frac = min(0.6, 0.075 * legend_rows + 0.04)           # share of the axes height taken by the legend (small font)
     if not logy:
         return (ymin if ymin is not None else 0.0), (ymax if ymax is not None else top / (1 - frac))
     pos = np.concatenate([p[p > 0] for p in parts])
@@ -115,34 +119,41 @@ def _ylim(spec, logy, ymin, ymax, legend_rows):
 
 def draw(spec, logy=True, ymin=None, ymax=None):
     edges = spec.edges
-    widths = np.diff(edges)
     fig, ax = plt.subplots(figsize=FIGSIZE)
-
-    if spec.stacked:
-        bottom = np.zeros(len(widths))
-        for label, v, color in spec.backgrounds:
-            ax.bar(edges[:-1], v, width=widths, bottom=bottom, align="edge", color=color, alpha=BG_ALPHA,
-                   label=label)
-            bottom += v
-        ax.stairs(spec.signal, edges, fill=False, edgecolor=SIG_COLOR, linewidth=2, hatch="///",
-                  label=spec.signal_label)
-    else:                                                  # one unit-area line per process
-        for label, v, color in spec.backgrounds:
-            ax.stairs(v, edges, color=color, linewidth=2, label=label)
-        ax.stairs(spec.signal, edges, color=SIG_COLOR, linewidth=2, linestyle="--", label=spec.signal_label)
 
     ncol = 2
     lo, hi = _ylim(spec, logy, ymin, ymax, math.ceil((len(spec.backgrounds) + 1) / ncol))
+    handles, labels = [], []
+    if spec.stacked:
+        cum = np.zeros(len(edges) - 1)
+        for label, v, color in spec.backgrounds:        # no borders around / between the stacked backgrounds
+            handles.append(ax.stairs(cum + v, edges, baseline=cum, fill=True, facecolor=color, alpha=BG_ALPHA,
+                                     edgecolor="none", linewidth=0))
+            labels.append(label)
+            cum = cum + v
+        handles, labels = handles[::-1], labels[::-1]    # legend: top of the stack first
+        draw_signal(ax, spec.signal, edges, baseline=lo if logy else 0.0)   # black outline, thin diagonal hatching
+        handles.append(signal_handle())
+        labels.append(spec.signal_label)
+    else:                                                  # one unit-area line per process
+        for label, v, color in spec.backgrounds:
+            handles.append(ax.stairs(v, edges, color=color, linewidth=1.5))
+            labels.append(label)
+        handles.append(ax.stairs(spec.signal, edges, color=SIG_COLOR, linewidth=1.5, linestyle="--"))
+        labels.append(spec.signal_label)
+
     if logy:
         ax.set_yscale("log")
     ax.set_ylim(lo, hi)
     ax.set_xlim(edges[0], edges[-1])
-    ax.set_xlabel(NN_XLABEL, fontsize=14)
-    ax.set_ylabel(spec.ylabel, fontsize=14)
+    ax.set_xlabel(NN_XLABEL)
+    ax.set_ylabel(spec.ylabel)
     ax.set_title("")
 
-    channel_label(ax)
-    leg = ax.legend(framealpha=0.0, fontsize=12, ncol=ncol, loc="upper right", bbox_to_anchor=(0.995, 0.9))
+    # channel name above the axes on the left, "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+    top_labels(ax)
+    leg = ax.legend(handles, labels, framealpha=0.0, ncol=ncol, loc="upper right", bbox_to_anchor=(0.995, 0.985),
+                    columnspacing=0.8, handlelength=1.2, handletextpad=0.4, labelspacing=0.2)
     leg.set_alignment("left")
     paper_axes(ax)
     fig.tight_layout()
@@ -174,6 +185,9 @@ def main():
                    help="logarithmic y axis (default on; --no-logy for a linear axis)")
     p.add_argument("--ymin", type=float, default=None, help="lower y limit (default: automatic)")
     p.add_argument("--ymax", type=float, default=None, help="upper y limit (default: automatic)")
+    p.add_argument("--auto-ylim", action="store_true",
+                   help="data-driven y range also for the normalised stack with a log axis, instead of the fixed "
+                        "1e-3 ... 1e2 range that the other channels use (default: fixed range, as before)")
     p.add_argument("--formats", nargs="+", default=["pdf"], help="file formats (default: pdf)")
     p.add_argument("--tag", default="", help="text appended to the file names")
     args = p.parse_args()
@@ -192,7 +206,7 @@ def main():
                 MC_BCs=BACKGROUNDS, signals=[name], syst=False)
             spec = build_spec(hd, name, args.normalize, args.norm_mode, args.signal_scale)
             ymin, ymax = args.ymin, args.ymax
-            if args.normalize and args.norm_mode == "stack" and args.logy:   # same fixed range as the other channels
+            if args.normalize and args.norm_mode == "stack" and args.logy and not args.auto_ylim:   # fixed range of the other channels
                 ymin = 1e-3 if ymin is None else ymin
                 ymax = 1e2 if ymax is None else ymax
             fig = draw(spec, logy=args.logy, ymin=ymin, ymax=ymax)

@@ -70,7 +70,7 @@ apply_paper_style()
 # l / lepton = lepton, jet = leading non-b jet, bjet = leading b-jet, met = missing pT, w = W, top = t, t = T.
 _OBJECTS = {"lepton": r"\ell", "l": r"\ell", "jet": "j", "bjet": "b", "met": r"\mathrm{miss}",
             "w": "W", "top": "t", "t": "T"}
-_QUANTITY = {"pt": lambda o: rf"p_T^{{{o}}}", "eta": lambda o: rf"\eta^{{{o}}}", "mass": lambda o: rf"m_{{{o}}}"}
+_QUANTITY = {"pt": lambda o: rf"p_{{\mathrm{{T}}}}^{{{o}}}", "eta": lambda o: rf"\eta^{{{o}}}", "mass": lambda o: rf"m_{{{o}}}"}
 
 
 def _object(token, width=1):
@@ -101,17 +101,17 @@ def _label_base(base, width=1):
         return _QUANTITY[m.group(2)](_object(m.group(1), width))
     m = re.fullmatch(r"m_([a-z]+)t", base)                          # transverse mass of an object: m_wt
     if m and m.group(1) in _OBJECTS:
-        return rf"m_T^{{{_OBJECTS[m.group(1)]}}}"
+        return rf"m_{{\mathrm{{T}}}}^{{{_OBJECTS[m.group(1)]}}}"
     m = re.fullmatch(r"n([a-z]+)s", base)                           # multiplicity: njets, nbjets
     if m and m.group(1) in _OBJECTS:
         return rf"N_{{{_OBJECTS[m.group(1)]}}}"
     if base == "s_t":
-        return r"S_T"
+        return r"S_{\mathrm{T}}"
     if base == "s_hat":
         return r"\sqrt{\hat{s}}"
     m = re.fullmatch(r"ht_([A-Za-z]+)", base)
     if m:
-        return r"H_T" if m.group(1) == "jets" else rf"H_T^{{\mathrm{{{m.group(1)}}}}}"
+        return r"H_{\mathrm{T}}" if m.group(1) == "jets" else rf"H_{{\mathrm{{T}}}}^{{\mathrm{{{m.group(1)}}}}}"
     return None
 
 

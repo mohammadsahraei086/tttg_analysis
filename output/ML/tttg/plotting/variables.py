@@ -3,10 +3,13 @@
 Reads output["hists"][cat][variable][sample] of the coffea file. Those histograms are already weighted
 (xsec * luminosity / N_gen), so no weight is applied here.
 
-Common style of the three channels (tttg.plotting.style): serif STIX fonts, backgrounds stacked in the order and
-colours of config.BACKGROUNDS (alpha 0.8), up to three signals (default m_T = 500, 1500, 3000 GeV, yellow / blue / pink)
-overlaid as lines (not stacked on each other, no hatch), legend with two columns top right, "Single-lepton channel"
-top left, NO category label (the category is the directory the plots are saved in), PDF output.
+Common style of the three channels (tttg.plotting.style): serif STIX fonts, small figure (4.0 x 3.2 in), backgrounds
+stacked WITHOUT borders in the order and colours of config.BACKGROUNDS (alpha 0.8), up to three signals (default
+m_T = 500, 1500, 3000 GeV, yellow / blue / pink) overlaid in ONE plot (the --masses option is unchanged), drawn as an
+outline with thin diagonal hatching in their colours (a single signal is drawn in black), legend with two columns top
+right, "Single-lepton channel" ABOVE the axes on the left and "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+(also for normalised plots), NO category label (the category is the directory the plots are saved in), PDF output.
+The overflow bin is off by default (--overflow switches it on).
 
 * Backgrounds are grouped and labelled exactly like config.BACKGROUNDS (LaTeX labels, same sample lists).
 * Uncertainty bands are OFF by default (as in the other channels). --bkg-band draws the background MC statistical
@@ -48,13 +51,12 @@ from matplotlib.patches import Patch
 from tttg.config import (BACKGROUNDS, CATS, COFFEA_OUTPUT, MASSES, VARIABLE_LABELS, VARIABLE_PLOT_DIR)
 from tttg.histograms.variables import (SIGNAL_SOURCES, VariableData, list_variables, load_variable,
                                        signal_systematics)
-from tttg.plotting.style import (BG_ALPHA, ENERGY_TEXT, apply_paper_style, bkg_color, channel_label, save_figure,
-                                 signal_color)
+from tttg.plotting.style import (BG_ALPHA, FIGSIZE, FIGSIZE_RATIO, SIG_COLOR, apply_paper_style, bkg_color,
+                                 draw_signal, save_figure, signal_color, signal_handle, top_labels)
 
 DEFAULT_MASSES = [500, 1500, 3000]
 
-RC = {"axes.labelsize": 14, "legend.fontsize": 12, "xtick.labelsize": 14, "ytick.labelsize": 14,
-      "hatch.linewidth": 0.9, "savefig.bbox": "tight", "savefig.dpi": 300}   # on top of the shared paper style
+RC = {"savefig.bbox": "tight", "savefig.dpi": 300}   # on top of the shared paper style (fonts, hatch width: style.py)
 
 
 # =====================================================================================================
@@ -185,7 +187,7 @@ def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "st
         err = np.sqrt(stat2 * f * f + syst ** 2)
         spec.signals.append(SignalLine(
             label=signal_label(name, scale), values=vals * scale, err=err * scale,
-            scale=scale, color=signal_color(re.sub(r"\D", "", name), i)))
+            scale=scale, color=SIG_COLOR if len(sigs) == 1 else signal_color(re.sub(r"\D", "", name), i)))
     kind = "shape" if normalize else "theory"
     spec.band_label = rf"Signal stat. $\oplus$ {kind} unc." if has_syst else "Signal stat. unc."
     return spec
@@ -199,7 +201,8 @@ def _legend_rows(n_entries: int, ncol: int) -> int:
 
 
 def _set_ylim(ax, spec: PlotSpec, logy: bool, ymin: float | None, rows: int) -> float:
-    """Set the y range, leaving room at the top for the legend (`rows` lines of text). Returns the lower limit."""
+    """Set the y range (automatic, from the data), leaving room at the top for the legend (`rows` lines of text).
+    Returns the lower limit. --ymin fixes the lower limit."""
     tops, lows = [], []
     if spec.bkg_total is not None:
         e = spec.bkg_err if spec.bkg_err is not None else 0.0
@@ -214,7 +217,7 @@ def _set_ylim(ax, spec: PlotSpec, logy: bool, ymin: float | None, rows: int) -> 
         lows.append(s.values)
     ymax = max(tops) if tops else 1.0
     pos = np.concatenate([np.asarray(a)[np.asarray(a) > 0] for a in lows]) if lows else np.array([])
-    frac = min(0.6, 0.065 * rows + 0.05)            # share of the axes height taken by the legend
+    frac = min(0.6, 0.075 * rows + 0.04)            # share of the axes height taken by the legend (small font)
     if not logy:
         floor = ymin or 0.0
         ax.set_ylim(floor, ymax / (1 - frac))
@@ -243,16 +246,16 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
     apply_paper_style()
     with plt.rc_context(RC):
         if ratio:
-            fig, (ax, rax) = plt.subplots(2, 1, figsize=(6.4, 6.8), sharex=True,
+            fig, (ax, rax) = plt.subplots(2, 1, figsize=FIGSIZE_RATIO, sharex=True,
                                           gridspec_kw={"height_ratios": [3.2, 1], "hspace": 0.06})
         else:
-            fig, ax = plt.subplots(figsize=(6.4, 5.0))
+            fig, ax = plt.subplots(figsize=FIGSIZE)
             rax = None
 
         n_entries = (len(spec.backgrounds) + (spec.bkg_err is not None) + len(spec.signals)
                      + (sig_band and bool(spec.signals)))
         ncol = 2
-        floor = _set_ylim(ax, spec, logy, ymin, _legend_rows(n_entries, ncol) + 1)   # +1: channel label
+        floor = _set_ylim(ax, spec, logy, ymin, _legend_rows(n_entries, ncol))   # the channel label is above the axes
         lowclip = floor if logy else 0.0
 
         handles, labels = [], []
@@ -261,7 +264,7 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
             cum = np.zeros(len(edges) - 1)
             for name, v, c in spec.backgrounds:
                 h = ax.stairs(cum + v, edges, baseline=cum, fill=True, facecolor=c, alpha=BG_ALPHA,
-                              linewidth=0, label=name)
+                              edgecolor="none", linewidth=0, label=name)      # no borders between / around the stack
                 handles.append(h)
                 labels.append(name)
                 cum = cum + v
@@ -274,17 +277,17 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
                 labels.append("Bkg. MC stat. unc.")
         else:                                                         # one unit-area line per process
             for name, v, c in spec.backgrounds:
-                h = ax.stairs(v, edges, color=c, linewidth=2.0, label=name)
+                h = ax.stairs(v, edges, color=c, linewidth=1.5, label=name)
                 handles.append(h)
                 labels.append(name)
 
-        # ---- signals (line + uncertainty band)
+        # ---- signals: outline with thin diagonal hatching (black for one signal, mass colours for several)
         for s in spec.signals:
             if sig_band:
                 ax.stairs(s.values + s.err, edges, baseline=np.clip(s.values - s.err, lowclip, None), fill=True,
                           color=s.color, alpha=0.22, linewidth=0)
-            line = ax.stairs(s.values, edges, color=s.color, linewidth=2.2)
-            handles.append(line)
+            draw_signal(ax, s.values, edges, baseline=lowclip if logy else 0.0, color=s.color)
+            handles.append(signal_handle(s.color))
             labels.append(s.label)
         if spec.signals and sig_band:
             handles.append(Patch(facecolor="black", alpha=0.22, linewidth=0))
@@ -293,13 +296,12 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
         # ---- axes, legend
         ax.set_xlim(edges[0], edges[-1])
         ax.minorticks_on()
-        ax.set_ylabel(spec.ylabel, fontsize=14)
-        channel_label(ax)
-        leg = ax.legend(handles, labels, loc="upper right", bbox_to_anchor=(0.995, 0.9), ncol=ncol, frameon=False,
-                        columnspacing=0.9, handlelength=1.3, handletextpad=0.5, labelspacing=0.25)
+        ax.set_ylabel(spec.ylabel)
+        # channel name above the axes on the left, "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+        top_labels(ax)
+        leg = ax.legend(handles, labels, loc="upper right", bbox_to_anchor=(0.995, 0.985), ncol=ncol, frameon=False,
+                        columnspacing=0.8, handlelength=1.2, handletextpad=0.4, labelspacing=0.2)
         leg.set_alignment("left")
-        if not spec.normalized:                       # luminosity / energy: only when the yields are absolute
-            ax.text(1.0, 1.012, ENERGY_TEXT, transform=ax.transAxes, ha="right", va="bottom", fontsize=12)
 
         # ---- optional S/B panel
         if rax is not None:
@@ -320,16 +322,16 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
             if pos.size:
                 rax.set_ylim(lo, hi)
             for s_, sb, err in curves:
-                rax.stairs(sb, edges, color=s_.color, linewidth=2.0)
+                rax.stairs(sb, edges, color=s_.color, linewidth=1.4)
                 if sig_band:
                     rax.stairs(sb + err, edges, baseline=np.clip(sb - err, lo, None), fill=True, color=s_.color,
                                alpha=0.22, linewidth=0)
             rax.set_ylabel("S/B", ha="center")
-            rax.set_xlabel(spec.xlabel, ha="right", x=1.0, fontsize=14)
+            rax.set_xlabel(spec.xlabel, ha="right", x=1.0)
             rax.minorticks_on()
             plt.setp(ax.get_xticklabels(), visible=False)
         else:
-            ax.set_xlabel(spec.xlabel, ha="right", x=1.0, fontsize=14)
+            ax.set_xlabel(spec.xlabel, ha="right", x=1.0)
     return fig
 
 
@@ -404,7 +406,8 @@ def main():
     p.add_argument("--ymin", type=float, help="lower y limit (default: 0, or automatic with --logy)")
     p.add_argument("--ratio", action="store_true", help="add an S/B panel (signal is NOT scaled there)")
     p.add_argument("--rebin", type=int, default=1, help="merge N adjacent bins")
-    p.add_argument("--overflow", action="store_true", help="add under/overflow to the first/last bin")
+    p.add_argument("--overflow", action="store_true",
+                   help="add under/overflow to the first/last bin (default: OFF, as requested for the control plots)")
     p.add_argument("--sort-by-yield", action="store_true",
                    help="stack the smallest background at the bottom (default: order of config.BACKGROUNDS)")
     p.add_argument("--bkg-cat", choices=["noEFT", "same"], default="noEFT",

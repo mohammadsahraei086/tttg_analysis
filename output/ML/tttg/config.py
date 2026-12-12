@@ -60,7 +60,7 @@ BACKGROUNDS = {
     r"$t\bar{t}t\bar{t}$": ["tttt"],
     r"$tWZ$": ["tWZ"],
     r"$tXj~(X = Z,H)$": ["tZJets", "tHJets"],
-    r"$tttj$": ["tttJets"],
+    r"$t\bar{t}tj$": ["tttJets"],
     r"V+jets":  ["WJets", "DYJets"] # 
 }
 
