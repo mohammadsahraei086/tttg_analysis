@@ -7,7 +7,7 @@ Common style of the three channels (tttg.plotting.style): serif STIX fonts, smal
 stacked WITHOUT borders in the order and colours of config.BACKGROUNDS (alpha 0.8), up to three signals (default
 m_T = 500, 1500, 3000 GeV, yellow / blue / pink) overlaid in ONE plot (the --masses option is unchanged), drawn as an
 outline with thin diagonal hatching in their colours (a single signal is drawn in black), legend with two columns top
-right, "Single-lepton channel" ABOVE the axes on the left and "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+right, "Single-lepton channel" ABOVE the axes on the left and "sqrt(s) = 14 TeV, 3 ab^-1" above the axes on the right
 (also for normalised plots), NO category label (the category is the directory the plots are saved in), PDF output.
 The overflow bin is off by default (--overflow switches it on).
 
@@ -52,7 +52,8 @@ from tttg.config import (BACKGROUNDS, CATS, COFFEA_OUTPUT, MASSES, VARIABLE_LABE
 from tttg.histograms.variables import (SIGNAL_SOURCES, VariableData, list_variables, load_variable,
                                        signal_systematics)
 from tttg.plotting.style import (BG_ALPHA, FIGSIZE, FIGSIZE_RATIO, SIG_COLOR, apply_paper_style, bkg_color,
-                                 draw_signal, save_figure, signal_color, signal_handle, top_labels)
+                                 draw_signal, legend_rows, save_figure, scale_text, signal_color, signal_handle, split_legend,
+                                 top_labels)
 
 DEFAULT_MASSES = [500, 1500, 3000]
 
@@ -75,17 +76,11 @@ def variable_label(var: str) -> str:
     return var.replace("_", " ")
 
 
-def signal_label(name: str, scale: float) -> str:
+def signal_label(name: str, scale: float, with_scale: bool = True) -> str:
+    """Legend entry of a signal: "m_T = 500 GeV" (the word "Signal" is the title of the signal legend)."""
     m = re.fullmatch(r"Signal_(\d+)", name)
-    base = rf"Signal ($m_T$ = {m.group(1)} GeV)" if m else name.replace("_", " ")
-    if scale == 1:
-        return base
-    if scale >= 1e4:
-        mant, exp = f"{scale:.3e}".split("e")
-        mant = f"{float(mant):g}"
-        fac = rf"10^{{{int(exp)}}}" if mant == "1" else rf"{mant}\times10^{{{int(exp)}}}"
-        return rf"{base} ($\times {fac}$)"
-    return rf"{base} ($\times${scale:g})"
+    base = rf"$m_T$ = {m.group(1)} GeV" if m else name.replace("_", " ")
+    return f"{base} {scale_text(scale)}" if with_scale and scale != 1 else base
 
 
 # =====================================================================================================
@@ -113,6 +108,7 @@ class PlotSpec:
     bkg_err: np.ndarray | None = None           # MC stat of the total background (None: not available)
     signals: list[SignalLine] = field(default_factory=list)
     scaled: bool = False
+    signal_title: str = "Signal"                # title of the signal legend ("Signal (x100)" for a common scale)
 
 
 def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "stack",
@@ -175,6 +171,9 @@ def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "st
             spec.bkg_err = np.sqrt(sum(bvars))
 
     # ---- signals
+    common = len(set(scales)) == 1 and scales[0] != 1          # one factor for all: written in the legend title
+    if common:
+        spec.signal_title = f"Signal {scale_text(scales[0])}"
     has_syst = False
     for i, (name, scale) in enumerate(zip(sigs, scales)):
         sg = data.signals[name]
@@ -186,7 +185,7 @@ def build_spec(data: VariableData, normalize: bool = False, norm_mode: str = "st
         has_syst |= bool(sg.variations) and len(set(SIGNAL_SOURCES) - set(exclude_syst)) > 0
         err = np.sqrt(stat2 * f * f + syst ** 2)
         spec.signals.append(SignalLine(
-            label=signal_label(name, scale), values=vals * scale, err=err * scale,
+            label=signal_label(name, scale, with_scale=not common), values=vals * scale, err=err * scale,
             scale=scale, color=SIG_COLOR if len(sigs) == 1 else signal_color(re.sub(r"\D", "", name), i)))
     kind = "shape" if normalize else "theory"
     spec.band_label = rf"Signal stat. $\oplus$ {kind} unc." if has_syst else "Signal stat. unc."
@@ -252,13 +251,14 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
             fig, ax = plt.subplots(figsize=FIGSIZE)
             rax = None
 
-        n_entries = (len(spec.backgrounds) + (spec.bkg_err is not None) + len(spec.signals)
-                     + (sig_band and bool(spec.signals)))
+        n_bkg = len(spec.backgrounds) + (spec.bkg_err is not None and spec.stacked)
+        n_sig = len(spec.signals) + (sig_band and bool(spec.signals))
         ncol = 2
-        floor = _set_ylim(ax, spec, logy, ymin, _legend_rows(n_entries, ncol))   # the channel label is above the axes
+        floor = _set_ylim(ax, spec, logy, ymin, legend_rows(n_bkg, n_sig, ncol))   # channel label: above the axes
         lowclip = floor if logy else 0.0
 
-        handles, labels = [], []
+        handles, labels = [], []             # backgrounds (legend at the top right)
+        s_handles, s_labels = [], []         # signals (legend at the top left, under the title "Signal")
         # ---- backgrounds
         if spec.stacked:
             cum = np.zeros(len(edges) - 1)
@@ -268,7 +268,7 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
                 handles.append(h)
                 labels.append(name)
                 cum = cum + v
-            handles, labels = handles[::-1], labels[::-1]           # legend: top of the stack first
+            # legend order = order of config.BACKGROUNDS (bottom of the stack first), as in the reference figure
             if spec.bkg_err is not None:
                 band = ax.stairs(spec.bkg_total + spec.bkg_err, edges,
                                  baseline=np.clip(spec.bkg_total - spec.bkg_err, lowclip, None), fill=True,
@@ -287,21 +287,19 @@ def draw(spec: PlotSpec, logy: bool = False, ratio: bool = False, ymin: float | 
                 ax.stairs(s.values + s.err, edges, baseline=np.clip(s.values - s.err, lowclip, None), fill=True,
                           color=s.color, alpha=0.22, linewidth=0)
             draw_signal(ax, s.values, edges, baseline=lowclip if logy else 0.0, color=s.color)
-            handles.append(signal_handle(s.color))
-            labels.append(s.label)
+            s_handles.append(signal_handle(s.color))
+            s_labels.append(s.label)
         if spec.signals and sig_band:
-            handles.append(Patch(facecolor="black", alpha=0.22, linewidth=0))
-            labels.append(spec.band_label)
+            s_handles.append(Patch(facecolor="black", alpha=0.22, linewidth=0))
+            s_labels.append(spec.band_label)
 
         # ---- axes, legend
         ax.set_xlim(edges[0], edges[-1])
         ax.minorticks_on()
         ax.set_ylabel(spec.ylabel)
-        # channel name above the axes on the left, "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+        # channel name above the axes on the left, "sqrt(s) = 14 TeV, 3 ab^-1" above the axes on the right
         top_labels(ax)
-        leg = ax.legend(handles, labels, loc="upper right", bbox_to_anchor=(0.995, 0.985), ncol=ncol, frameon=False,
-                        columnspacing=0.8, handlelength=1.2, handletextpad=0.4, labelspacing=0.2)
-        leg.set_alignment("left")
+        split_legend(ax, handles, labels, s_handles, s_labels, ncol, title=spec.signal_title)     # signals left under "Signal", backgrounds right
 
         # ---- optional S/B panel
         if rax is not None:

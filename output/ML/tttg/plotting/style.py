@@ -74,8 +74,8 @@ CHANNEL_COLOR = "#2507CEF8"                       # NN-output and control plots 
 LIMIT_CHANNEL_TEXT = r"$\mathbf{tttg},\ \mathbf{ttt}\to 1\boldsymbol{\ell}$ channel"   # limit plots
 LIMIT_CHANNEL_COLOR = "#B22222"
 ENERGY_TEXT = rf"$\mathrm{{\sqrt{{s}}}}$ = {COM_ENERGY_TEV:g} TeV, {LUMINOSITY / 1000:g} $\mathrm{{ab}}^{{-1}}$"   # limit plots (inside the axes)
-# variable and NN-output control plots: written ABOVE the axes, in this order: luminosity first, then the energy
-TOP_RIGHT_TEXT = rf"{LUMINOSITY / 1000:g} $\mathrm{{ab}}^{{-1}}$, $\sqrt{{s}}$ = {COM_ENERGY_TEV:g} TeV"
+# variable and NN-output control plots: written ABOVE the axes, in this order: the energy first, then the luminosity
+TOP_RIGHT_TEXT = rf"$\sqrt{{s}}$ = {COM_ENERGY_TEV:g} TeV, {LUMINOSITY / 1000:g} $\mathrm{{ab}}^{{-1}}$"
 
 # ---- colours ------------------------------------------------------------------------------------------------------
 # backgrounds: keys are the keys of config.BACKGROUNDS, colours and stacking order are those of the shared script.
@@ -135,13 +135,43 @@ def energy_label(ax, x=0.9, y=0.9, ha="right"):
 
 
 def top_labels(ax, energy=True, text=CHANNEL_NAME, color=CHANNEL_COLOR):
-    """Variable / NN-output control plots: the channel name ABOVE the axes on the left, "3 ab^-1, sqrt(s) = 14 TeV" above
+    """Variable / NN-output control plots: the channel name ABOVE the axes on the left, "sqrt(s) = 14 TeV, 3 ab^-1" above
     the axes on the right (energy=False leaves the right label out)."""
     left = ax.text(0.0, 1.012, text, transform=ax.transAxes, fontsize=FS_TEXT, fontweight="bold", color=color,
                    ha="left", va="bottom")
     if energy:
         ax.text(1.0, 1.012, TOP_RIGHT_TEXT, transform=ax.transAxes, fontsize=FS_TEXT, ha="right", va="bottom")
     return left
+
+
+def scale_text(scale: float) -> str:
+    """"($\\times$100)" for the legend; empty for scale 1."""
+    if scale == 1:
+        return ""
+    if scale >= 1e4:
+        mant, exp = f"{scale:.3e}".split("e")
+        mant = f"{float(mant):g}"
+        fac = rf"10^{{{int(exp)}}}" if mant == "1" else rf"{mant}\times10^{{{int(exp)}}}"
+        return rf"($\times {fac}$)"
+    return rf"($\times${scale:g})"
+
+
+def split_legend(ax, bkg_handles, bkg_labels, sig_handles, sig_labels, ncol=2, title="Signal"):
+    """Control-plot legend: backgrounds in two columns at the top right, the signals on the left under ONE title
+    ("Signal"), so the entries only read "m_T = 500 GeV" etc. Returns (background legend, signal legend)."""
+    kw = dict(frameon=False, columnspacing=0.8, handlelength=1.2, handletextpad=0.4, labelspacing=0.2)
+    leg_b = ax.legend(bkg_handles, bkg_labels, loc="upper right", bbox_to_anchor=(0.995, 0.985), ncol=ncol, **kw)
+    leg_b.set_alignment("left")
+    ax.add_artist(leg_b)                                    # a second ax.legend() would replace the first one
+    leg_s = ax.legend(sig_handles, sig_labels, title=title, loc="upper left", bbox_to_anchor=(0.005, 0.985),
+                      ncol=1, **kw)
+    leg_s.set_alignment("left")
+    return leg_b, leg_s
+
+
+def legend_rows(n_bkg, n_sig, ncol=2):
+    """Text lines the split legend needs (the taller of the two blocks; the signal block has a title line)."""
+    return max(-(-n_bkg // ncol), n_sig + 1)
 
 
 def signal_handle(color=SIG_COLOR):

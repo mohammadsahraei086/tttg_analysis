@@ -3,7 +3,7 @@
 * Backgrounds are the groups of config.BACKGROUNDS (same grouping, colours and stacking order as in the limit and in the
   other channels), stacked WITHOUT borders; the signal is a black outline with thin diagonal hatching.
 * The plot carries no category label (the plots go to plots/nn_histograms/<cat>/); the channel name is written ABOVE the
-  axes on the left and "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right (also for normalised plots).
+  axes on the left and "sqrt(s) = 14 TeV, 3 ab^-1" above the axes on the right (also for normalised plots).
 * The y range is automatic from the data. In the normalised stack with a log axis the range is fixed to 1e-3 ... 1e2
   (the same in the other channels), unless --auto-ylim is given.
 * Without --normalize the y axis is the (luminosity-weighted) number of events per NN bin.
@@ -33,7 +33,7 @@ import numpy as np
 
 from tttg.config import BACKGROUNDS, CATS, MASSES, NN_HIST_PLOT_DIR
 from tttg.plotting.style import (BG_ALPHA, FIGSIZE, NN_XLABEL, SIG_COLOR, apply_paper_style, bkg_color, draw_signal,
-                                 paper_axes, save_figure, signal_handle, top_labels)
+                                 legend_rows, paper_axes, save_figure, scale_text, signal_handle, split_legend, top_labels)
 
 apply_paper_style()
 
@@ -51,12 +51,13 @@ class NNSpec:
     signal: np.ndarray
     signal_label: str
     backgrounds: list = field(default_factory=list)      # (label, values, colour), in stacking order
+    signal_title: str = "Signal"                         # title of the signal legend ("Signal (x100)" when scaled)
 
 
 def signal_label(name, scale=1.0):
     m = re.fullmatch(r"Signal_(\d+)", name)
-    base = rf"Signal ($m_T$ = {m.group(1)} GeV)" if m else name.replace("_", " ")
-    return base if scale == 1 else rf"{base} ($\times${scale:g})"
+    base = rf"$m_T$ = {m.group(1)} GeV" if m else name.replace("_", " ")
+    return base                                            # the factor is written in the legend title, see draw()
 
 
 def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_scale=1.0):
@@ -94,6 +95,7 @@ def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_sca
     return NNSpec(edges=edges, ylabel="Normalized distribution" if normalize else "Events",
                   stacked=not (normalize and norm_mode == "process"), signal=sg,
                   signal_label=signal_label(signal, scale),
+                  signal_title=f"Signal {scale_text(scale)}".strip(),
                   backgrounds=[(g, v, bkg_color(g, i)) for i, (g, v) in enumerate(bk)])
 
 
@@ -122,7 +124,7 @@ def draw(spec, logy=True, ymin=None, ymax=None):
     fig, ax = plt.subplots(figsize=FIGSIZE)
 
     ncol = 2
-    lo, hi = _ylim(spec, logy, ymin, ymax, math.ceil((len(spec.backgrounds) + 1) / ncol))
+    lo, hi = _ylim(spec, logy, ymin, ymax, legend_rows(len(spec.backgrounds), 1, ncol))
     handles, labels = [], []
     if spec.stacked:
         cum = np.zeros(len(edges) - 1)
@@ -131,16 +133,14 @@ def draw(spec, logy=True, ymin=None, ymax=None):
                                      edgecolor="none", linewidth=0))
             labels.append(label)
             cum = cum + v
-        handles, labels = handles[::-1], labels[::-1]    # legend: top of the stack first
+        # legend order = order of config.BACKGROUNDS (bottom of the stack first), as in the reference figure
         draw_signal(ax, spec.signal, edges, baseline=lo if logy else 0.0)   # black outline, thin diagonal hatching
-        handles.append(signal_handle())
-        labels.append(spec.signal_label)
+        s_handle = signal_handle()
     else:                                                  # one unit-area line per process
         for label, v, color in spec.backgrounds:
             handles.append(ax.stairs(v, edges, color=color, linewidth=1.5))
             labels.append(label)
-        handles.append(ax.stairs(spec.signal, edges, color=SIG_COLOR, linewidth=1.5, linestyle="--"))
-        labels.append(spec.signal_label)
+        s_handle = ax.stairs(spec.signal, edges, color=SIG_COLOR, linewidth=1.5, linestyle="--")
 
     if logy:
         ax.set_yscale("log")
@@ -150,11 +150,9 @@ def draw(spec, logy=True, ymin=None, ymax=None):
     ax.set_ylabel(spec.ylabel)
     ax.set_title("")
 
-    # channel name above the axes on the left, "3 ab^-1, sqrt(s) = 14 TeV" above the axes on the right
+    # channel name above the axes on the left, "sqrt(s) = 14 TeV, 3 ab^-1" above the axes on the right
     top_labels(ax)
-    leg = ax.legend(handles, labels, framealpha=0.0, ncol=ncol, loc="upper right", bbox_to_anchor=(0.995, 0.985),
-                    columnspacing=0.8, handlelength=1.2, handletextpad=0.4, labelspacing=0.2)
-    leg.set_alignment("left")
+    split_legend(ax, handles, labels, [s_handle], [spec.signal_label], ncol, title=spec.signal_title)   # signal left under "Signal"
     paper_axes(ax)
     fig.tight_layout()
     return fig
