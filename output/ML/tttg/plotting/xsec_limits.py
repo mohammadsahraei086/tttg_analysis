@@ -30,7 +30,7 @@ from tttg.plotting.style import (BAND1_COLOR, BAND2_COLOR, EXPECTED_COLOR, FIGSI
 apply_paper_style()
 
 BAND_NAMES = ("minus2", "minus1", "median", "plus1", "plus2")
-YLIM = (1e-1, 1e4)          # same range as in the other channels, so that the plots can be compared directly
+YLIM = (1e0, 1e4)          # same range as in the other channels, so that the plots can be compared directly
 
 
 def _check_cats(cats):
