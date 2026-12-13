@@ -3,7 +3,7 @@
 Reads output["hists"][cat][variable][sample] of the coffea file. Those histograms are already weighted
 (xsec * luminosity / N_gen), so no weight is applied here.
 
-Common style of the three channels (tttg.plotting.style): serif STIX fonts, small figure (4.0 x 3.2 in), backgrounds
+Common style of the three channels (tttg.plotting.style): serif STIX fonts, figure size (6.4 x 5 in), backgrounds
 stacked WITHOUT borders in the order and colours of config.BACKGROUNDS (alpha 0.8), up to three signals (default
 m_T = 500, 1500, 3000 GeV, yellow / blue / pink) overlaid in ONE plot (the --masses option is unchanged), drawn as an
 outline with thin diagonal hatching in their colours (a single signal is drawn in black), legend with two columns top

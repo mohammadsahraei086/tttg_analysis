@@ -34,17 +34,16 @@ CMS_COLORS = ["#3f90da", "#ffa90e", "#bd1f01", "#94a4a2", "#832db6", "#a96b59",
               "#e76300", "#b9ac70", "#717581", "#92dadd", "#17becf", "#bcbd22"]
 
 # ---- the common style of the three channels -----------------------------------------------------------------------
-FIGSIZE = (4.0, 3.2)                              # small canvas: the text stays large when the figure is scaled down
-FIGSIZE_RATIO = (4.0, 4.1)                        # same, with an extra panel below (S/B, or the ratio of two limits)
-FS_BASE, FS_LABEL, FS_TICK, FS_LEGEND, FS_TEXT = 10, 11, 9, 8, 9
+FIGSIZE = (6.4, 5.0)                              # figure size of all the paper plots (in)
+FIGSIZE_RATIO = (6.4, 6.8)                        # same, with an extra panel below (S/B, or the ratio of two limits)
+FS_BASE, FS_LABEL, FS_TICK, FS_LEGEND, FS_TEXT = 12, 14, 14, 12, 12   # text sizes (pt), matched to FIGSIZE
 HATCH_LW = 0.5
 
 PAPER_RC = {
     "font.family": "serif",
     "font.serif": ["STIXGeneral", "DejaVu Serif"],
     "mathtext.fontset": "stix",
-    # the figures are SMALL (FIGSIZE) and get scaled down in the paper, so the text sizes below are modest:
-    # a 10 pt font on a 4 x 3.2 in canvas stays readable when the figure is shrunk to a column width
+    # text sizes: FS_* above, chosen for the (6.4, 5) in canvas
     "font.size": FS_BASE,
     "axes.labelsize": FS_LABEL,
     "xtick.labelsize": FS_TICK, "ytick.labelsize": FS_TICK,
