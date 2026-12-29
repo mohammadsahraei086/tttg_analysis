@@ -29,17 +29,17 @@ fileset_test = {
 			# "nevents": 1185906
    #      }
    #  },
-    "tt_tight_cut":{
-        "files":{
-			"/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_8_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_9_tight_cut.root":"Delphes",
-            "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_10_tight_cut.root":"Delphes",
-            },
-        "metadata":{
-            "xsec": 38201.898,
-			"nevents": 4043300
-        }
-    },
+   #  "tt_tight_cut":{
+   #      "files":{
+			# "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_8_tight_cut.root":"Delphes",
+   #          "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_9_tight_cut.root":"Delphes",
+   #          "/data/shared02/ROOT_Samples/Backgrounds/tt_1lep_10_tight_cut.root":"Delphes",
+   #          },
+   #      "metadata":{
+   #          "xsec": 38201.898,
+			# "nevents": 4043300
+   #      }
+   #  },
    #  "tt_2lep":{
    #      "files":{
    #          "/data/shared02/ROOT_Samples/Backgrounds/tt_2lep_0.root":"Delphes",
@@ -58,6 +58,26 @@ fileset_test = {
 			# "nevents": 3947009
    #      }
    #  },
+	"Signal_ttt_500":{
+        "files":{
+            "/data/shared02/ROOT_Samples/Signals_ttt/ttt_mT500.root":"Delphes"
+            },
+        "metadata":{
+            "xsec": 0.750,
+			"nevents": 500000,
+            "mass": 500.0
+        }
+    },    
+    "Signal_ttt_3000":{
+        "files":{
+            "/data/shared02/ROOT_Samples/Signals_ttt/ttt_mT3000.root":"Delphes"
+            },
+        "metadata":{
+            "xsec": 1.501,
+			"nevents": 500000,
+            "mass": 3000.0
+        }
+    },    
 }
 fileset = {
     "Signal_500":{

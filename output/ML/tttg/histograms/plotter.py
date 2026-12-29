@@ -33,7 +33,7 @@ import numpy as np
 
 from tttg.config import BACKGROUNDS, CATS, MASSES, NN_HIST_PLOT_DIR
 from tttg.plotting.style import (BG_ALPHA, FIGSIZE, NN_XLABEL, SIG_COLOR, apply_paper_style, bkg_color, draw_signal,
-                                 legend_rows, paper_axes, save_figure, scale_text, signal_handle, split_legend, top_labels)
+                                 legend_rows, paper_axes, save_figure, scale_text, signal_handle, top_labels)
 
 apply_paper_style()
 
@@ -51,13 +51,12 @@ class NNSpec:
     signal: np.ndarray
     signal_label: str
     backgrounds: list = field(default_factory=list)      # (label, values, colour), in stacking order
-    signal_title: str = "Signal"                         # title of the signal legend ("Signal (x100)" when scaled)
 
 
 def signal_label(name, scale=1.0):
     m = re.fullmatch(r"Signal_(\d+)", name)
-    base = rf"$m_T$ = {m.group(1)} GeV" if m else name.replace("_", " ")
-    return base                                            # the factor is written in the legend title, see draw()
+    base = rf"Signal ($m_T$ = {m.group(1)} GeV)" if m else name.replace("_", " ")
+    return base if scale == 1 else f"{base} {scale_text(scale)}"
 
 
 def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_scale=1.0):
@@ -95,7 +94,6 @@ def build_spec(hist_info, signal, normalize=False, norm_mode="stack", signal_sca
     return NNSpec(edges=edges, ylabel="Normalized distribution" if normalize else "Events",
                   stacked=not (normalize and norm_mode == "process"), signal=sg,
                   signal_label=signal_label(signal, scale),
-                  signal_title=f"Signal {scale_text(scale)}".strip(),
                   backgrounds=[(g, v, bkg_color(g, i)) for i, (g, v) in enumerate(bk)])
 
 
@@ -124,7 +122,7 @@ def draw(spec, logy=True, ymin=None, ymax=None):
     fig, ax = plt.subplots(figsize=FIGSIZE)
 
     ncol = 2
-    lo, hi = _ylim(spec, logy, ymin, ymax, legend_rows(len(spec.backgrounds), 1, ncol))
+    lo, hi = _ylim(spec, logy, ymin, ymax, legend_rows(len(spec.backgrounds) + 1, 0, ncol))
     handles, labels = [], []
     if spec.stacked:
         cum = np.zeros(len(edges) - 1)
@@ -152,7 +150,11 @@ def draw(spec, logy=True, ymin=None, ymax=None):
 
     # channel name above the axes on the left, "sqrt(s) = 14 TeV, 3 ab^-1" above the axes on the right
     top_labels(ax)
-    split_legend(ax, handles, labels, [s_handle], [spec.signal_label], ncol, title=spec.signal_title)   # signal left under "Signal"
+    # ONE legend: the signal first ("Signal (m_T = 500 GeV)"), then the backgrounds in the order of config.BACKGROUNDS
+    leg = ax.legend([s_handle] + handles, [spec.signal_label] + labels, loc="upper right",
+                    bbox_to_anchor=(0.995, 0.985), ncol=ncol, frameon=False, columnspacing=0.8, handlelength=1.2,
+                    handletextpad=0.4, labelspacing=0.2)
+    leg.set_alignment("left")
     paper_axes(ax)
     fig.tight_layout()
     return fig
