@@ -58,7 +58,7 @@ fileset_test = {
 			# "nevents": 3947009
    #      }
    #  },
-	"Signal_ttt_500":{
+	"signal_ttt_500":{
         "files":{
             "/data/shared02/ROOT_Samples/Signals_ttt/ttt_mT500.root":"Delphes"
             },
@@ -68,7 +68,7 @@ fileset_test = {
             "mass": 500.0
         }
     },    
-    "Signal_ttt_3000":{
+    "signal_ttt_3000":{
         "files":{
             "/data/shared02/ROOT_Samples/Signals_ttt/ttt_mT3000.root":"Delphes"
             },
